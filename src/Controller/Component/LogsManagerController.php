@@ -235,7 +235,7 @@ class LogsManagerController extends AbstractController
         }
 
         // redirect to dashboard if exception files list is empty after deleting last exception file
-        if (empty($exceptionFiles) || $exceptionFiles == null) {
+        if (empty($exceptionFiles)) {
             return $this->redirectToRoute('app_dashboard');
         }
 

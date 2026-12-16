@@ -172,31 +172,28 @@ class MetricRepositoryTest extends KernelTestCase
      */
     public function testGetRecentMetrics(): void
     {
-        // create cutoff date (should return metrics newer than or equal to this date)
-        // Use -3 days to ensure we get all test metrics
+        // create cutoff date
         $cutoffDate = new DateTime('-3 days');
 
         // call tested method
         $result = $this->metricRepository->getRecentMetrics($cutoffDate);
 
-        // assert result (should return all test metrics since they are all newer than -3 days)
+        // assert result
         $this->assertIsArray($result);
         $this->assertGreaterThanOrEqual(1, count($result));
 
-        if (!empty($result)) {
-            // check first result structure
-            $this->assertArrayHasKey('name', $result[0]);
-            $this->assertArrayHasKey('value', $result[0]);
-            $this->assertArrayHasKey('service_name', $result[0]);
-            $this->assertArrayHasKey('time', $result[0]);
+        // check first result structure
+        $this->assertArrayHasKey('name', $result[0]);
+        $this->assertArrayHasKey('value', $result[0]);
+        $this->assertArrayHasKey('service_name', $result[0]);
+        $this->assertArrayHasKey('time', $result[0]);
 
-            // check that we get some expected metrics
-            $names = array_column($result, 'name');
-            $this->assertTrue(
-                in_array('cpu-usage', $names) || in_array('ram-usage', $names),
-                'Should contain at least one of the expected recent metrics'
-            );
-        }
+        // check expected metrics
+        $names = array_column($result, 'name');
+        $this->assertTrue(
+            in_array('cpu-usage', $names, true) || in_array('ram-usage', $names, true),
+            'Should contain at least one of the expected recent metrics'
+        );
     }
 
     /**

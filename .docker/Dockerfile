@@ -1,5 +1,5 @@
 # define base php-apache image (development environment)
-FROM php:8.5-apache
+FROM php:8.6-apache
 
 # set container working directory
 WORKDIR /var/www

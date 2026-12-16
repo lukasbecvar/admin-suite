@@ -112,7 +112,7 @@ class ServiceVisitorTrackingApiController extends AbstractController
         }
 
         // check if service is web http type
-        if ($serviceConfig[$serviceName]['type'] != 'http') {
+        if ($serviceConfig[$serviceName]['type'] !== 'http') {
             $response->setStatusCode(JsonResponse::HTTP_BAD_REQUEST);
             $response->setContent((string) json_encode([
                 'status' => 'error',
@@ -122,7 +122,7 @@ class ServiceVisitorTrackingApiController extends AbstractController
         }
 
         // check if service config is set
-        if ($serviceConfig == null) {
+        if (!array_key_exists($serviceName, $serviceConfig)) {
             $response->setStatusCode(JsonResponse::HTTP_NOT_FOUND);
             $response->setContent((string) json_encode([
                 'status' => 'error',

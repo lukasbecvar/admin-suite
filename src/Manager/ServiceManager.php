@@ -155,11 +155,12 @@ class ServiceManager
      */
     public function isProcessRunning(string $process): bool
     {
-        try {
-            exec('pgrep ' . $process, $pids);
-        } catch (Exception $e) {
+        $pids = [];
+        $resultCode = 0;
+        exec('pgrep ' . escapeshellarg($process), $pids, $resultCode);
+        if ($resultCode > 1) {
             $this->errorManager->handleError(
-                message: 'error to check process: ' . $e->getMessage(),
+                message: 'Error checking process',
                 code: Response::HTTP_INTERNAL_SERVER_ERROR
             );
         }
@@ -184,22 +185,15 @@ class ServiceManager
             return false;
         }
 
-        try {
-            // execute cmd
-            $output = shell_exec('sudo ufw status');
+        // execute command
+        $output = shell_exec('sudo ufw status');
 
-            // check if output is string value
-            if (is_string($output)) {
-                // check if ufw running
-                if (str_starts_with($output, 'Status: active')) {
-                    return true;
-                }
+        // check if output is a string
+        if (is_string($output)) {
+            // check if UFW is running
+            if (str_starts_with($output, 'Status: active')) {
+                return true;
             }
-        } catch (Exception $e) {
-            $this->errorManager->handleError(
-                message: 'error to get ufw status' . $e->getMessage(),
-                code: Response::HTTP_INTERNAL_SERVER_ERROR
-            );
         }
 
         return false;
@@ -214,11 +208,12 @@ class ServiceManager
      */
     public function executeCommand(string $command): void
     {
-        try {
-            exec($command);
-        } catch (Exception $e) {
+        $output = [];
+        $resultCode = 0;
+        exec($command . ' 2>&1', $output, $resultCode);
+        if ($resultCode !== 0) {
             $this->errorManager->handleError(
-                message: 'error to executed command: ' . $e->getMessage(),
+                message: 'Error executing command: ' . implode("\n", $output),
                 code: Response::HTTP_INTERNAL_SERVER_ERROR
             );
         }

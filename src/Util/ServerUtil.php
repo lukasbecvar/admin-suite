@@ -341,14 +341,17 @@ class ServerUtil
      */
     public function getWebUsername(): ?string
     {
-        try {
-            return (string) exec('whoami');
-        } catch (Exception $e) {
+        $output = [];
+        $resultCode = 0;
+        exec('whoami 2>&1', $output, $resultCode);
+        if ($resultCode !== 0 || !isset($output[0])) {
             $this->errorManager->handleError(
-                message: 'error to get web username ' . $e->getMessage(),
+                message: 'Error getting web username: ' . implode("\n", $output),
                 code: Response::HTTP_INTERNAL_SERVER_ERROR
             );
         }
+
+        return trim($output[0]);
     }
 
     /**
