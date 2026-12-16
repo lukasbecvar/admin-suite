@@ -3,6 +3,7 @@
 namespace App\Tests\Controller;
 
 use App\Tests\CustomTestCase;
+use App\Manager\ServiceManager;
 use App\Controller\ActionRunnerController;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Symfony\Component\HttpFoundation\Response;
@@ -69,6 +70,11 @@ class ActionRunnerControllerTest extends CustomTestCase
     {
         // simulate user authentication
         $this->simulateLogin($this->client);
+
+        // mock service manager (avoid running real systemd/ufw commands)
+        $serviceManagerMock = $this->createMock(ServiceManager::class);
+        $serviceManagerMock->expects($this->once())->method('runSystemdAction')->with('ufw', 'enable');
+        $this->client->getContainer()->set(ServiceManager::class, $serviceManagerMock);
 
         // create request
         $this->client->request('POST', '/service/action/runner', [
