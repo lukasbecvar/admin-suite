@@ -9,19 +9,19 @@ RESET="\033[0m"
 # install backend packages
 if [ ! -d 'vendor/' ]
 then
-    docker-compose run composer install --ignore-platform-reqs
+    docker compose run composer install --ignore-platform-reqs
 fi
 
 # install frontend packages
 if [ ! -d 'node_modules/' ]
 then
-    docker-compose run node npm install --loglevel=error
+    docker compose run node npm install --loglevel=error
 fi
 
 # build frontend assets
 if [ ! -d 'public/assets/' ]
 then
-    docker-compose run node npm run build
+    docker compose run node npm run build
 fi
 
 # fix storage permissions

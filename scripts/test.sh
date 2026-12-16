@@ -4,7 +4,7 @@
 clear
 
 # run tests process
-docker-compose run --no-deps php bash -c "
+docker compose run --no-deps php bash -c "
     php vendor/bin/phpcbf &&
     php vendor/bin/phpcs &&
     php vendor/bin/phpstan analyze &&
