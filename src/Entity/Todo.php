@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -28,11 +29,11 @@ class Todo
     #[ORM\Column(type: Types::TEXT)]
     private ?string $todo_text = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private ?DateTimeInterface $added_time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private ?DateTimeImmutable $added_time = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTimeInterface $completed_time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $completed_time = null;
 
     #[ORM\Column(length: 255)]
     private ?string $status = null;
@@ -81,9 +82,9 @@ class Todo
     /**
      * Get added time of the todo
      *
-     * @return DateTimeInterface|null The added time of the todo or null if not found
+     * @return DateTimeImmutable|null The added time of the todo or null if not found
      */
-    public function getAddedTime(): ?DateTimeInterface
+    public function getAddedTime(): ?DateTimeImmutable
     {
         return $this->added_time;
     }
@@ -97,7 +98,7 @@ class Todo
      */
     public function setAddedTime(DateTimeInterface $added_time): static
     {
-        $this->added_time = $added_time;
+        $this->added_time = DateTimeImmutable::createFromInterface($added_time);
 
         return $this;
     }
@@ -105,9 +106,9 @@ class Todo
     /**
      * Get completed time of the todo
      *
-     * @return DateTimeInterface|null The completed time of the todo or null if not found
+     * @return DateTimeImmutable|null The completed time of the todo or null if not found
      */
-    public function getCompletedTime(): ?DateTimeInterface
+    public function getCompletedTime(): ?DateTimeImmutable
     {
         return $this->completed_time;
     }
@@ -121,7 +122,7 @@ class Todo
      */
     public function setCompletedTime(?DateTimeInterface $completed_time): static
     {
-        $this->completed_time = $completed_time;
+        $this->completed_time = $completed_time !== null ? DateTimeImmutable::createFromInterface($completed_time) : null;
 
         return $this;
     }

@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -40,8 +41,8 @@ class MonitoringStatus
     #[ORM\Column(length: 255)]
     private ?string $sla_timeframe = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private ?DateTimeInterface $last_update_time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private ?DateTimeImmutable $last_update_time = null;
 
     /**
      * Get database ID of the monitoring status
@@ -188,9 +189,9 @@ class MonitoringStatus
     /**
      * Get last update time of the monitoring status
      *
-     * @return DateTimeInterface|null The last update time of the monitoring status or null if not found
+     * @return DateTimeImmutable|null The last update time of the monitoring status or null if not found
      */
-    public function getLastUpdateTime(): ?DateTimeInterface
+    public function getLastUpdateTime(): ?DateTimeImmutable
     {
         return $this->last_update_time;
     }
@@ -204,7 +205,7 @@ class MonitoringStatus
      */
     public function setLastUpdateTime(DateTimeInterface $last_update_time): static
     {
-        $this->last_update_time = $last_update_time;
+        $this->last_update_time = DateTimeImmutable::createFromInterface($last_update_time);
 
         return $this;
     }

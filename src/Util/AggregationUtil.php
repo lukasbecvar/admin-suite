@@ -2,7 +2,7 @@
 
 namespace App\Util;
 
-use DateTime;
+use DateTimeImmutable;
 
 /**
  * Class AggregationUtil
@@ -37,8 +37,8 @@ class AggregationUtil
 
         $readableMonths = [];
         foreach ($months as $monthKey) {
-            $monthDate = DateTime::createFromFormat('!Y-m', $monthKey);
-            if ($monthDate instanceof DateTime) {
+            $monthDate = DateTimeImmutable::createFromFormat('!Y-m', $monthKey);
+            if ($monthDate instanceof DateTimeImmutable) {
                 $readableMonths[] = $monthDate->format('F Y');
                 continue;
             }

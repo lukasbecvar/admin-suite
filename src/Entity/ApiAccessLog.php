@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -31,8 +32,8 @@ class ApiAccessLog
     #[ORM\Column(length: 255)]
     private ?string $method = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private ?DateTimeInterface $time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private ?DateTimeImmutable $time = null;
 
     #[ORM\ManyToOne(inversedBy: 'apiAccessLogs')]
     #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
@@ -109,9 +110,9 @@ class ApiAccessLog
     /**
      * Get time of the request
      *
-     * @return DateTimeInterface|null The time of the request or null if not found
+     * @return DateTimeImmutable|null The time of the request or null if not found
      */
-    public function getTime(): ?DateTimeInterface
+    public function getTime(): ?DateTimeImmutable
     {
         return $this->time;
     }
@@ -125,7 +126,7 @@ class ApiAccessLog
      */
     public function setTime(DateTimeInterface $time): static
     {
-        $this->time = $time;
+        $this->time = DateTimeImmutable::createFromInterface($time);
 
         return $this;
     }

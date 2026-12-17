@@ -2,11 +2,11 @@
 
 namespace App\Manager;
 
-use DateTime;
 use Exception;
 use App\Entity\Log;
 use App\Entity\User;
 use App\Util\AppUtil;
+use DateTimeImmutable;
 use App\Util\CookieUtil;
 use App\Util\SessionUtil;
 use App\Entity\ApiAccessLog;
@@ -108,7 +108,7 @@ class LogManager
             ->setStatus('UNREADED')
             ->setUserAgent($userAgent)
             ->setIpAddress($ipAddress)
-            ->setTime(new DateTime())
+            ->setTime(new DateTimeImmutable())
             ->setLevel($level);
 
         // set user (if user identifier is set)
@@ -545,7 +545,7 @@ class LogManager
         $log = new ApiAccessLog();
         $log->setUrl($url)
             ->setMethod($method)
-            ->setTime(new DateTime())
+            ->setTime(new DateTimeImmutable())
             ->setUser($user);
 
         try {
@@ -585,7 +585,7 @@ class LogManager
         $log = new SentNotificationLog();
         $log->setTitle($title)
             ->setMessage($message)
-            ->setSentTime(new DateTime())
+            ->setSentTime(new DateTimeImmutable())
             ->setReceiver($receiver);
 
         try {

@@ -2,9 +2,9 @@
 
 namespace App\Controller\Component;
 
-use DateTime;
 use Exception;
 use App\Util\AppUtil;
+use DateTimeImmutable;
 use App\Util\ServerUtil;
 use App\Manager\LogManager;
 use App\Util\AggregationUtil;
@@ -188,7 +188,7 @@ class MetricsDashboardController extends AbstractController
 
         try {
             // calculate cutoff date (31 days)
-            $cutoffDate = new DateTime('-31 days');
+            $cutoffDate = new DateTimeImmutable('-31 days');
 
             // get aggregation preview to check if there are metrics to aggregate
             $preview = $this->metricsManager->getAggregationPreview($cutoffDate);

@@ -2,9 +2,9 @@
 
 namespace App\Tests\Command\Log;
 
-use DateTime;
 use App\Entity\Log;
 use App\Entity\User;
+use DateTimeImmutable;
 use App\Manager\LogManager;
 use App\Util\VisitorInfoUtil;
 use PHPUnit\Framework\TestCase;
@@ -93,7 +93,7 @@ class LogReaderCommandTest extends TestCase
         $log->method('getId')->willReturn(1);
         $log->method('getName')->willReturn('Log name');
         $log->method('getMessage')->willReturn('Log message');
-        $log->method('getTime')->willReturn(new DateTime());
+        $log->method('getTime')->willReturn(new DateTimeImmutable());
         $log->method('getUserAgent')->willReturn('User agent string');
         $log->method('getIpAddress')->willReturn('127.0.0.1');
 

@@ -2,7 +2,6 @@
 
 namespace App\Tests\Manager;
 
-use DateTime;
 use Exception;
 use App\Util\AppUtil;
 use DateTimeImmutable;
@@ -159,7 +158,7 @@ class MonitoringManagerTest extends TestCase
         $MonitoringStatus->expects($this->once())
             ->method('setStatus')->with($status)->willReturn($MonitoringStatus);
         $MonitoringStatus->expects($this->once())
-            ->method('setLastUpdateTime')->with($this->isInstanceOf(DateTime::class));
+            ->method('setLastUpdateTime')->with($this->isInstanceOf(DateTimeImmutable::class));
 
         // expect flush method to be called
         $this->entityManagerMock->expects($this->once())->method('flush');

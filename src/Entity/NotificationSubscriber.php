@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -34,8 +35,8 @@ class NotificationSubscriber
     #[ORM\Column(length: 255)]
     private ?string $authToken = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTimeInterface $subscribed_time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $subscribed_time = null;
 
     #[ORM\Column(length: 255)]
     private ?string $status = null;
@@ -129,9 +130,9 @@ class NotificationSubscriber
     /**
      * Get subscribed time of the notification subscriber
      *
-     * @return DateTimeInterface|null The subscribed time of the notification subscriber or null if not found
+     * @return DateTimeImmutable|null The subscribed time of the notification subscriber or null if not found
      */
-    public function getSubscribedTime(): ?DateTimeInterface
+    public function getSubscribedTime(): ?DateTimeImmutable
     {
         return $this->subscribed_time;
     }
@@ -145,7 +146,7 @@ class NotificationSubscriber
      */
     public function setSubscribedTime(?DateTimeInterface $subscribed_time): static
     {
-        $this->subscribed_time = $subscribed_time;
+        $this->subscribed_time = $subscribed_time !== null ? DateTimeImmutable::createFromInterface($subscribed_time) : null;
 
         return $this;
     }

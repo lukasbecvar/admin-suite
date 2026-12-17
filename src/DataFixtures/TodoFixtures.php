@@ -2,9 +2,9 @@
 
 namespace App\DataFixtures;
 
-use DateTime;
 use App\Entity\Todo;
 use App\Entity\User;
+use DateTimeImmutable;
 use App\Util\SecurityUtil;
 use Doctrine\Persistence\ObjectManager;
 use Doctrine\Bundle\FixturesBundle\Fixture;
@@ -44,13 +44,13 @@ class TodoFixtures extends Fixture implements DependentFixtureInterface
         for ($i = 1; $i <= 20; $i++) {
             $todo = new Todo();
             $todo->setTodoText($this->securityUtil->encryptAes("Todo item for user 1 - Todo $i"))
-                ->setAddedTime(new DateTime())
+                ->setAddedTime(new DateTimeImmutable())
                 ->setStatus('open')
                 ->setUser($user);
 
             // set completed_time for some todos
             if ($i % 3 == 0) {
-                $todo->setCompletedTime(new DateTime())
+                $todo->setCompletedTime(new DateTimeImmutable())
                     ->setStatus('closed');
             }
 

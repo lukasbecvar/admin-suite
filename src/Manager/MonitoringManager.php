@@ -2,9 +2,9 @@
 
 namespace App\Manager;
 
-use DateTime;
 use Exception;
 use App\Util\AppUtil;
+use DateTimeImmutable;
 use App\Util\CacheUtil;
 use App\Util\ServerUtil;
 use App\Entity\SLAHistory;
@@ -111,7 +111,7 @@ class MonitoringManager
                 ->setMessage('new service initialization')
                 ->setDownTime(0)
                 ->setSlaTimeframe(date('Y-m'))
-                ->setLastUpdateTime(new DateTime());
+                ->setLastUpdateTime(new DateTimeImmutable());
 
             // persist monitoring status
             $this->entityManagerInterface->persist($monitoringStatus);
@@ -120,7 +120,7 @@ class MonitoringManager
         } else {
             $monitoringStatus->setMessage($message)
                 ->setStatus($status)
-                ->setLastUpdateTime(new DateTime());
+                ->setLastUpdateTime(new DateTimeImmutable());
         }
 
         try {
@@ -339,7 +339,7 @@ class MonitoringManager
 
                 // format timeframe (month - year)
                 if ($timeframe != 'N/A') {
-                    $date = DateTime::createFromFormat('Y-m', $timeframe);
+                    $date = DateTimeImmutable::createFromFormat('Y-m', $timeframe);
                     $formattedTimeframe = $date ? $date->format('F - Y') : $timeframe;
                 } else {
                     $formattedTimeframe = $timeframe;
@@ -729,6 +729,6 @@ class MonitoringManager
         $lastMonitoringTimeExpiration = (intval($monitoringInterval) * 60) * 2;
 
         // save last monitoring time to cache
-        $this->cacheUtil->setValue('last-monitoring-time', new DateTime(), $lastMonitoringTimeExpiration);
+        $this->cacheUtil->setValue('last-monitoring-time', new DateTimeImmutable(), $lastMonitoringTimeExpiration);
     }
 }

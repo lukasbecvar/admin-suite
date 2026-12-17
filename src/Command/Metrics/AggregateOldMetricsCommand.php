@@ -2,9 +2,9 @@
 
 namespace App\Command\Metrics;
 
-use DateTime;
 use Exception;
 use App\Util\AppUtil;
+use DateTimeImmutable;
 use App\Manager\LogManager;
 use App\Manager\MetricsManager;
 use Symfony\Component\Console\Command\Command;
@@ -84,7 +84,7 @@ class AggregateOldMetricsCommand extends Command
 
         try {
             // calculate cutoff date
-            $cutoffDate = new DateTime('-' . $daysToKeep . ' days');
+            $cutoffDate = new DateTimeImmutable('-' . $daysToKeep . ' days');
             $io->text('Cutoff date: ' . $cutoffDate->format('Y-m-d H:i:s'));
 
             // get aggregation preview

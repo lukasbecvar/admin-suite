@@ -2,10 +2,10 @@
 
 namespace App\Controller\Api;
 
-use DateTime;
 use Exception;
 use App\Util\AppUtil;
 use App\Util\XmlUtil;
+use DateTimeImmutable;
 use App\Util\CacheUtil;
 use App\Util\SessionUtil;
 use App\Manager\LogManager;
@@ -167,7 +167,7 @@ class LogApiController extends AbstractController
         if ($lastTimestamp != null) {
             $lastTimestamp = $lastTimestamp;
         } else {
-            $lastTimestamp = (new DateTime('-30 seconds'))->format('Y-m-d H:i:s');
+            $lastTimestamp = (new DateTimeImmutable('-30 seconds'))->format('Y-m-d H:i:s');
         }
 
         // journalctl command execute to get logs
@@ -220,7 +220,7 @@ class LogApiController extends AbstractController
         }
 
         // update timestamp in cache for next call
-        $now = (new DateTime())->format('Y-m-d H:i:s');
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
         $this->cacheUtil->deleteValue($cacheKey);
         $this->cacheUtil->setValue($cacheKey, $now, 30);
 

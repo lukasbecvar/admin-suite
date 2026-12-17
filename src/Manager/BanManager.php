@@ -2,10 +2,10 @@
 
 namespace App\Manager;
 
-use DateTime;
 use Exception;
 use App\Util\AppUtil;
 use App\Entity\Banned;
+use DateTimeImmutable;
 use App\Repository\BannedRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -89,7 +89,7 @@ class BanManager
         $banned = new Banned();
         $banned->setReason($reason)
             ->setStatus('active')
-            ->setTime(new DateTime())
+            ->setTime(new DateTimeImmutable())
             ->setBannedBy($issuer)
             ->setBannedUser($bannedUser);
 

@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use SortDirection;
 use App\Entity\User;
 use App\Entity\Banned;
 use Doctrine\Persistence\ManagerRegistry;
@@ -98,7 +99,7 @@ class BannedRepository extends ServiceEntityRepository
             ->addSelect('u')
             ->where('b.status = :status')
             ->setParameter('status', 'active')
-            ->orderBy('b.time', 'DESC')
+            ->orderBy('b.time', SortDirection::Descending)
             ->setFirstResult(max($offset, 0))
             ->setMaxResults($limit)
             ->distinct();

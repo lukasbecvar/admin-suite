@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -35,8 +36,8 @@ class Log
     #[ORM\Column(type: Types::TEXT)]
     private ?string $message = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private ?DateTimeInterface $time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private ?DateTimeImmutable $time = null;
 
     #[ORM\Column(length: 255)]
     private ?string $user_agent = null;
@@ -115,9 +116,9 @@ class Log
     /**
      * Get time of the log
      *
-     * @return DateTimeInterface|null The time of the log or null if not found
+     * @return DateTimeImmutable|null The time of the log or null if not found
      */
-    public function getTime(): ?DateTimeInterface
+    public function getTime(): ?DateTimeImmutable
     {
         return $this->time;
     }
@@ -131,7 +132,7 @@ class Log
      */
     public function setTime(DateTimeInterface $time): static
     {
-        $this->time = $time;
+        $this->time = DateTimeImmutable::createFromInterface($time);
 
         return $this;
     }

@@ -2,9 +2,11 @@
 
 namespace App\Repository;
 
-use DateTime;
 use Exception;
+use SortDirection;
 use App\Entity\Metric;
+use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 
@@ -47,19 +49,19 @@ class MetricRepository extends ServiceEntityRepository
     /**
      * Get recent metrics that should be preserved
      *
-     * @param DateTime $cutoffDate The cutoff date
+     * @param DateTimeInterface $cutoffDate The cutoff date
      *
      * @return array<array<string, mixed>> Array of recent metrics data
      */
-    public function getRecentMetrics(DateTime $cutoffDate): array
+    public function getRecentMetrics(DateTimeInterface $cutoffDate): array
     {
         $qb = $this->createQueryBuilder('m');
 
         $recentMetrics = $qb
             ->select('m.name', 'm.value', 'm.service_name', 'm.time')
             ->where('m.time >= :cutoffDate')
-            ->setParameter('cutoffDate', $cutoffDate)
-            ->orderBy('m.time', 'ASC')
+            ->setParameter('cutoffDate', DateTimeImmutable::createFromInterface($cutoffDate))
+            ->orderBy('m.time', SortDirection::Ascending)
             ->getQuery()
             ->getArrayResult();
 
@@ -69,18 +71,18 @@ class MetricRepository extends ServiceEntityRepository
     /**
      * Get old metrics that need aggregation
      *
-     * @param DateTime $cutoffDate The cutoff date
+     * @param DateTimeInterface $cutoffDate The cutoff date
      *
      * @return array<Metric> Array of old metrics
      */
-    public function getOldMetrics(DateTime $cutoffDate): array
+    public function getOldMetrics(DateTimeInterface $cutoffDate): array
     {
         $qb = $this->createQueryBuilder('m');
 
         return $qb
             ->where('m.time < :cutoffDate')
-            ->setParameter('cutoffDate', $cutoffDate)
-            ->orderBy('m.time', 'ASC')
+            ->setParameter('cutoffDate', DateTimeImmutable::createFromInterface($cutoffDate))
+            ->orderBy('m.time', SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }
@@ -105,15 +107,15 @@ class MetricRepository extends ServiceEntityRepository
         // define time filter based on $timePeriod value
         switch ($timePeriod) {
             case 'last_24_hours':
-                $date = new DateTime('-24 hours');
+                $date = new DateTimeImmutable('-24 hours');
                 break;
             case 'last_7_days':
             case 'last_week':
-                $date = new DateTime('-7 days');
+                $date = new DateTimeImmutable('-7 days');
                 break;
             case 'last_30_days':
             case 'last_month':
-                $date = new DateTime('-30 days');
+                $date = new DateTimeImmutable('-30 days');
                 break;
             case 'all_time':
             default:
@@ -127,7 +129,7 @@ class MetricRepository extends ServiceEntityRepository
         }
 
         // order by time, from newest to oldest
-        $qb->orderBy('m.time', 'ASC');
+        $qb->orderBy('m.time', SortDirection::Ascending);
 
         // get metrics
         $metrics = $qb->getQuery()->getResult();
@@ -185,15 +187,15 @@ class MetricRepository extends ServiceEntityRepository
         // define time filter based on time period
         switch ($timePeriod) {
             case 'last_24_hours':
-                $date = new DateTime('-24 hours');
+                $date = new DateTimeImmutable('-24 hours');
                 break;
             case 'last_7_days':
             case 'last_week':
-                $date = new DateTime('-7 days');
+                $date = new DateTimeImmutable('-7 days');
                 break;
             case 'last_30_days':
             case 'last_month':
-                $date = new DateTime('-30 days');
+                $date = new DateTimeImmutable('-30 days');
                 break;
             case 'all_time':
             default:
@@ -207,7 +209,7 @@ class MetricRepository extends ServiceEntityRepository
         }
 
         // order by time, from oldest to newest
-        $qb->orderBy('m.time', 'ASC');
+        $qb->orderBy('m.time', SortDirection::Ascending);
 
         // get metrics
         $metrics = $qb->getQuery()->getResult();

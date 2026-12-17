@@ -2,8 +2,8 @@
 
 namespace App\Controller\Component;
 
-use DateTime;
 use App\Util\AppUtil;
+use DateTimeImmutable;
 use App\Manager\ErrorManager;
 use App\Manager\DatabaseManager;
 use App\Annotation\Authorization;
@@ -627,7 +627,7 @@ class DatabaseBrowserController extends AbstractController
         $databaseDump = $this->databaseManager->getDatabaseDump($databaseName, $includeData);
 
         // get current time
-        $currentTime = new DateTime();
+        $currentTime = new DateTimeImmutable();
 
         // dump file name
         $dumpFileName = $includeData

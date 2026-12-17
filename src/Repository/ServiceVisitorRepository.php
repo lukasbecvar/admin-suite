@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use SortDirection;
 use App\Entity\ServiceVisitor;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -76,7 +77,7 @@ class ServiceVisitorRepository extends ServiceEntityRepository
             ->andWhere('v.service_name = :serviceName')
             ->setParameter('serviceName', $serviceName)
             ->groupBy('v.referer')
-            ->orderBy('total', 'DESC')
+            ->orderBy('total', SortDirection::Descending)
             ->getQuery()
             ->getArrayResult();
     }
@@ -95,7 +96,7 @@ class ServiceVisitorRepository extends ServiceEntityRepository
             ->andWhere('v.service_name = :serviceName')
             ->setParameter('serviceName', $serviceName)
             ->groupBy('v.location')
-            ->orderBy('total', 'DESC')
+            ->orderBy('total', SortDirection::Descending)
             ->getQuery()
             ->getArrayResult();
     }

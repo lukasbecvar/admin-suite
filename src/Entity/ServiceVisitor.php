@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -27,8 +28,8 @@ class ServiceVisitor
     #[ORM\GeneratedValue]
     private ?int $id = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTimeInterface $last_visit_time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $last_visit_time = null;
 
     #[ORM\Column(length: 255)]
     private ?string $user_agent = null;
@@ -58,9 +59,9 @@ class ServiceVisitor
     /**
      * Get last visit time of the service visitor
      *
-     * @return DateTimeInterface|null The last visit time of the service visitor or null if not found
+     * @return DateTimeImmutable|null The last visit time of the service visitor or null if not found
      */
-    public function getLastVisitTime(): ?DateTimeInterface
+    public function getLastVisitTime(): ?DateTimeImmutable
     {
         return $this->last_visit_time;
     }
@@ -74,7 +75,7 @@ class ServiceVisitor
      */
     public function setLastVisitTime(DateTimeInterface $last_visit_time): static
     {
-        $this->last_visit_time = $last_visit_time;
+        $this->last_visit_time = DateTimeImmutable::createFromInterface($last_visit_time);
 
         return $this;
     }

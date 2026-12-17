@@ -2,7 +2,7 @@
 
 namespace App\DataFixtures;
 
-use DateTime;
+use DateTimeImmutable;
 use App\Entity\MonitoringStatus;
 use Doctrine\Persistence\ObjectManager;
 use Doctrine\Bundle\FixturesBundle\Fixture;
@@ -45,7 +45,7 @@ class MonitoringStatusFixtures extends Fixture
                 ->setStatus($status)
                 ->setDownTime(0)
                 ->setSlaTimeframe('2025-01')
-                ->setLastUpdateTime(new DateTime($lastUpdateTime));
+                ->setLastUpdateTime(new DateTimeImmutable($lastUpdateTime));
 
             // persist data
             $manager->persist($MonitoringStatus);

@@ -2,9 +2,9 @@
 
 namespace App\DataFixtures;
 
-use DateTime;
 use App\Entity\User;
 use App\Entity\Banned;
+use DateTimeImmutable;
 use Doctrine\Persistence\ObjectManager;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Common\DataFixtures\DependentFixtureInterface;
@@ -56,7 +56,7 @@ class BannedFixtures extends Fixture implements DependentFixtureInterface
             $banned->setBannedUser($bannedUser)
                 ->setReason($reasons[array_rand($reasons)])
                 ->setStatus('active')
-                ->setTime(new DateTime())
+                ->setTime(new DateTimeImmutable())
                 ->setBannedBy($issuer);
 
             // persist banned user

@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -31,8 +32,8 @@ class SentNotificationLog
     #[ORM\Column(type: Types::TEXT)]
     private ?string $message = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private ?DateTimeInterface $sent_time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private ?DateTimeImmutable $sent_time = null;
 
     #[ORM\ManyToOne(inversedBy: 'receivedNotifications')]
     #[ORM\JoinColumn(name: 'receiver_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
@@ -109,9 +110,9 @@ class SentNotificationLog
     /**
      * Get sent time of the notification
      *
-     * @return DateTimeInterface|null The sent time of the notification or null if not found
+     * @return DateTimeImmutable|null The sent time of the notification or null if not found
      */
-    public function getSentTime(): ?DateTimeInterface
+    public function getSentTime(): ?DateTimeImmutable
     {
         return $this->sent_time;
     }
@@ -125,7 +126,7 @@ class SentNotificationLog
      */
     public function setSentTime(DateTimeInterface $sent_time): static
     {
-        $this->sent_time = $sent_time;
+        $this->sent_time = DateTimeImmutable::createFromInterface($sent_time);
 
         return $this;
     }

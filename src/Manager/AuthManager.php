@@ -2,10 +2,10 @@
 
 namespace App\Manager;
 
-use DateTime;
 use Exception;
 use App\Entity\User;
 use App\Util\AppUtil;
+use DateTimeImmutable;
 use App\Util\CacheUtil;
 use App\Util\CookieUtil;
 use App\Util\SessionUtil;
@@ -120,7 +120,7 @@ class AuthManager
         $password = $this->securityUtil->generateHash($password);
 
         // get current date time
-        $time = new DateTime();
+        $time = new DateTimeImmutable();
 
         // get user ip address
         $ip_address = $this->visitorInfoUtil->getIP();
@@ -368,7 +368,7 @@ class AuthManager
         }
 
         // update user data
-        $user->setLastLoginTime(new DateTime())
+        $user->setLastLoginTime(new DateTimeImmutable())
             ->setIpAddress($this->visitorInfoUtil->getIP() ?? 'Unknown')
             ->setUserAgent($this->visitorInfoUtil->getUserAgent() ?? 'Unknown');
 

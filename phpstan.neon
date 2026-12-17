@@ -1,6 +1,11 @@
 parameters:
     level: 8
     treatPhpDocTypesAsCertain: false
+
+    # limit workers to fit into docker container memory limit (1g)
+    parallel:
+        maximumNumberOfProcesses: 4
+
     paths:
         - config
         - src

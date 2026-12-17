@@ -2,10 +2,10 @@
 
 namespace App\Manager;
 
-use DateTime;
 use Exception;
 use App\Entity\Todo;
 use DateTimeInterface;
+use DateTimeImmutable;
 use App\Util\SecurityUtil;
 use App\Repository\TodoRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -213,7 +213,7 @@ class TodoManager
         // create new todo entity
         $todo = new Todo();
         $todo->setTodoText($todoText)
-            ->setAddedTime(new DateTime())
+            ->setAddedTime(new DateTimeImmutable())
             ->setCompletedTime(null)
             ->setStatus(self::STATUS_OPEN)
             ->setUser($user)
@@ -340,7 +340,7 @@ class TodoManager
         try {
             // set todo status to closed
             $todo->setStatus(self::STATUS_CLOSED);
-            $todo->setCompletedTime(new DateTime());
+            $todo->setCompletedTime(new DateTimeImmutable());
 
             // flush todo entity
             $this->entityManagerInterface->flush();

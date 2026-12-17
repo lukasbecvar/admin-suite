@@ -2,10 +2,11 @@
 
 namespace App\Manager;
 
-use DateTime;
 use Exception;
 use App\Util\AppUtil;
 use App\Entity\Metric;
+use DateTimeImmutable;
+use DateTimeInterface;
 use App\Util\CacheUtil;
 use App\Util\VisitorInfoUtil;
 use App\Entity\ServiceVisitor;
@@ -246,7 +247,7 @@ class MetricsManager
 
                 // remove seconds from times
                 $rawTimes = array_map(function ($time) {
-                    return (new DateTime($time))->format('H:i');
+                    return (new DateTimeImmutable($time))->format('H:i');
                 }, $rawTimes);
 
                 // only add if we have actual data
@@ -336,7 +337,7 @@ class MetricsManager
         $metric->setName($metricName)
             ->setValue($value)
             ->setServiceName($serviceName)
-            ->setTime(new DateTime());
+            ->setTime(new DateTimeImmutable());
 
         // persist metric entity
         $this->entityManagerInterface->persist($metric);
@@ -380,7 +381,7 @@ class MetricsManager
 
         // add new raw value and timestamp
         $rawValues[] = $value;
-        $rawTimes[] = (new DateTime())->format('H:i:s');
+        $rawTimes[] = (new DateTimeImmutable())->format('H:i:s');
 
         // limit arrays to values within the metrics save interval
         // maximum number of values is based on monitoring interval
@@ -532,11 +533,11 @@ class MetricsManager
     /**
      * Perform metrics aggregation (restructure the entire table)
      *
-     * @param DateTime $cutoffDate The cutoff date for aggregation
+     * @param DateTimeInterface $cutoffDate The cutoff date for aggregation
      *
      * @return array<string, int> Result statistics
      */
-    public function aggregateOldMetrics(DateTime $cutoffDate): array
+    public function aggregateOldMetrics(DateTimeInterface $cutoffDate): array
     {
         // get old and recent metrics
         $oldMetrics = $this->metricRepository->getOldMetrics($cutoffDate);
@@ -579,12 +580,13 @@ class MetricsManager
                 $average = round($group['sum'] / $group['count'], 2);
 
                 // create new aggregated metric with first day of the month as timestamp
-                $monthDate = DateTime::createFromFormat('Y-m', $group['month']);
+                $monthDate = DateTimeImmutable::createFromFormat('Y-m', $group['month']);
                 if ($monthDate === false) {
                     continue;
                 }
-                $monthDate->setDate((int) $monthDate->format('Y'), (int) $monthDate->format('m'), 1);
-                $monthDate->setTime(0, 0, 0);
+                $monthDate = $monthDate
+                    ->setDate((int) $monthDate->format('Y'), (int) $monthDate->format('m'), 1)
+                    ->setTime(0, 0, 0);
 
                 $aggregatedMetric = new Metric();
                 $aggregatedMetric->setName($group['metric_name'])
@@ -673,11 +675,11 @@ class MetricsManager
     /**
      * Get aggregation preview data
      *
-     * @param DateTime $cutoffDate The cutoff date
+     * @param DateTimeInterface $cutoffDate The cutoff date
      *
      * @return array<string, mixed> Preview data
      */
-    public function getAggregationPreview(DateTime $cutoffDate): array
+    public function getAggregationPreview(DateTimeInterface $cutoffDate): array
     {
         $oldMetrics = $this->metricRepository->getOldMetrics($cutoffDate);
         $recentMetrics = $this->metricRepository->getRecentMetrics($cutoffDate);
@@ -715,7 +717,7 @@ class MetricsManager
         // create service visitor entity
         $serviceVisitor = new ServiceVisitor();
         $serviceVisitor->setServiceName($serviceName)
-            ->setLastVisitTime(new DateTime())
+            ->setLastVisitTime(new DateTimeImmutable())
             ->setIpAddress($ipAddress)
             ->setLocation($location)
             ->setReferer($referer)
@@ -898,7 +900,7 @@ class MetricsManager
         }
 
         // update service visitor last visit time
-        $serviceVisitor->setLastVisitTime(new DateTime());
+        $serviceVisitor->setLastVisitTime(new DateTimeImmutable());
 
         try {
             // flush service visitor to database

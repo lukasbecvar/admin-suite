@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -32,8 +33,8 @@ class Banned
     #[ORM\Column(length: 255)]
     private ?string $status = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private ?DateTimeInterface $time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private ?DateTimeImmutable $time = null;
 
     #[ORM\ManyToOne(inversedBy: 'issuedBans')]
     #[ORM\JoinColumn(name: 'banned_by_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
@@ -102,9 +103,9 @@ class Banned
     /**
      * Get time of the ban
      *
-     * @return DateTimeInterface|null The time of the ban or null if not found
+     * @return DateTimeImmutable|null The time of the ban or null if not found
      */
-    public function getTime(): ?DateTimeInterface
+    public function getTime(): ?DateTimeImmutable
     {
         return $this->time;
     }
@@ -118,7 +119,7 @@ class Banned
      */
     public function setTime(DateTimeInterface $time): static
     {
-        $this->time = $time;
+        $this->time = DateTimeImmutable::createFromInterface($time);
 
         return $this;
     }

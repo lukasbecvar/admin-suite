@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -44,11 +45,11 @@ class User
     #[ORM\Column(length: 255)]
     private ?string $user_agent = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private ?DateTimeInterface $register_time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private ?DateTimeImmutable $register_time = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private ?DateTimeInterface $last_login_time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private ?DateTimeImmutable $last_login_time = null;
 
     #[ORM\Column(length: 255, unique: true)]
     private ?string $token = null;
@@ -250,9 +251,9 @@ class User
     /**
      * Get register time of the user
      *
-     * @return DateTimeInterface|null The register time of the user or null if not found
+     * @return DateTimeImmutable|null The register time of the user or null if not found
      */
-    public function getRegisterTime(): ?DateTimeInterface
+    public function getRegisterTime(): ?DateTimeImmutable
     {
         return $this->register_time;
     }
@@ -266,7 +267,7 @@ class User
      */
     public function setRegisterTime(DateTimeInterface $register_time): static
     {
-        $this->register_time = $register_time;
+        $this->register_time = DateTimeImmutable::createFromInterface($register_time);
 
         return $this;
     }
@@ -274,9 +275,9 @@ class User
     /**
      * Get last login time of the user
      *
-     * @return DateTimeInterface|null The last login time of the user or null if not found
+     * @return DateTimeImmutable|null The last login time of the user or null if not found
      */
-    public function getLastLoginTime(): ?DateTimeInterface
+    public function getLastLoginTime(): ?DateTimeImmutable
     {
         return $this->last_login_time;
     }
@@ -290,7 +291,7 @@ class User
      */
     public function setLastLoginTime(DateTimeInterface $last_login_time): static
     {
-        $this->last_login_time = $last_login_time;
+        $this->last_login_time = DateTimeImmutable::createFromInterface($last_login_time);
 
         return $this;
     }

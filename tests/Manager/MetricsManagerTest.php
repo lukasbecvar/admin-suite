@@ -2,9 +2,9 @@
 
 namespace App\Tests\Manager;
 
-use DateTime;
 use Exception;
 use App\Util\AppUtil;
+use DateTimeImmutable;
 use App\Entity\Metric;
 use App\Util\CacheUtil;
 use Doctrine\ORM\Query;
@@ -394,17 +394,17 @@ class MetricsManagerTest extends TestCase
         $metric1->method('getServiceName')->willReturn('service1');
         $metric1->method('getName')->willReturn('cpu_usage');
         $metric1->method('getValue')->willReturn('50.5');
-        $metric1->method('getTime')->willReturn(new DateTime('2023-01-15'));
+        $metric1->method('getTime')->willReturn(new DateTimeImmutable('2023-01-15'));
         $metric2 = $this->createMock(Metric::class);
         $metric2->method('getServiceName')->willReturn('service1');
         $metric2->method('getName')->willReturn('cpu_usage');
         $metric2->method('getValue')->willReturn('60.2');
-        $metric2->method('getTime')->willReturn(new DateTime('2023-01-20'));
+        $metric2->method('getTime')->willReturn(new DateTimeImmutable('2023-01-20'));
         $metric3 = $this->createMock(Metric::class);
         $metric3->method('getServiceName')->willReturn('service2');
         $metric3->method('getName')->willReturn('ram_usage');
         $metric3->method('getValue')->willReturn('75.0');
-        $metric3->method('getTime')->willReturn(new DateTime('2023-02-10'));
+        $metric3->method('getTime')->willReturn(new DateTimeImmutable('2023-02-10'));
 
         $metrics = [$metric1, $metric2, $metric3];
 
@@ -597,19 +597,19 @@ class MetricsManagerTest extends TestCase
      */
     public function testGetAggregationPreview(): void
     {
-        $cutoffDate = new DateTime('-30 days');
+        $cutoffDate = new DateTimeImmutable('-30 days');
 
         // mock old metrics
         $oldMetric = $this->createMock(Metric::class);
         $oldMetric->method('getServiceName')->willReturn('service1');
         $oldMetric->method('getName')->willReturn('cpu_usage');
         $oldMetric->method('getValue')->willReturn('50.0');
-        $oldMetric->method('getTime')->willReturn(new DateTime('2023-01-15'));
+        $oldMetric->method('getTime')->willReturn(new DateTimeImmutable('2023-01-15'));
         $oldMetrics = [$oldMetric];
 
         // mock recent metrics
         $recentMetrics = [
-            ['name' => 'cpu_usage', 'value' => '60.0', 'service_name' => 'service1', 'time' => new DateTime()]
+            ['name' => 'cpu_usage', 'value' => '60.0', 'service_name' => 'service1', 'time' => new DateTimeImmutable()]
         ];
 
         // mock repository calls
@@ -644,7 +644,7 @@ class MetricsManagerTest extends TestCase
      */
     public function testAggregateOldMetricsWhenNoOldMetricsExist(): void
     {
-        $cutoffDate = new DateTime('-30 days');
+        $cutoffDate = new DateTimeImmutable('-30 days');
 
         // mock repository to return no old metrics
         $this->metricRepositoryMock->expects($this->once())
@@ -654,7 +654,7 @@ class MetricsManagerTest extends TestCase
 
         // mock repository to return some recent metrics
         $recentMetrics = [
-            ['name' => 'cpu_usage', 'value' => '60.0', 'service_name' => 'service1', 'time' => new DateTime()]
+            ['name' => 'cpu_usage', 'value' => '60.0', 'service_name' => 'service1', 'time' => new DateTimeImmutable()]
         ];
         $this->metricRepositoryMock->expects($this->once())
             ->method('getRecentMetrics')
@@ -679,19 +679,19 @@ class MetricsManagerTest extends TestCase
      */
     public function testAggregateOldMetricsSuccess(): void
     {
-        $cutoffDate = new DateTime('-30 days');
+        $cutoffDate = new DateTimeImmutable('-30 days');
 
         // create mock old metrics
         $oldMetric = $this->createMock(Metric::class);
         $oldMetric->method('getServiceName')->willReturn('service1');
         $oldMetric->method('getName')->willReturn('cpu_usage');
         $oldMetric->method('getValue')->willReturn('50.0');
-        $oldMetric->method('getTime')->willReturn(new DateTime('2023-01-15'));
+        $oldMetric->method('getTime')->willReturn(new DateTimeImmutable('2023-01-15'));
         $oldMetrics = [$oldMetric];
 
         // mock recent metrics
         $recentMetrics = [
-            ['name' => 'cpu_usage', 'value' => '60.0', 'service_name' => 'service1', 'time' => new DateTime()]
+            ['name' => 'cpu_usage', 'value' => '60.0', 'service_name' => 'service1', 'time' => new DateTimeImmutable()]
         ];
 
         // mock repository calls
@@ -907,7 +907,7 @@ class MetricsManagerTest extends TestCase
         $serviceVisitorMock->method('getId')->willReturn(1);
 
         // expect setLastVisitTime to be called
-        $serviceVisitorMock->expects($this->once())->method('setLastVisitTime')->with($this->isInstanceOf(DateTime::class));
+        $serviceVisitorMock->expects($this->once())->method('setLastVisitTime')->with($this->isInstanceOf(DateTimeImmutable::class));
 
         // expect flush to be called
         $this->entityManagerMock->expects($this->once())->method('flush');
@@ -953,7 +953,7 @@ class MetricsManagerTest extends TestCase
         $serviceVisitorMock->method('getId')->willReturn(1);
 
         // expect setLastVisitTime to be called
-        $serviceVisitorMock->expects($this->once())->method('setLastVisitTime')->with($this->isInstanceOf(DateTime::class));
+        $serviceVisitorMock->expects($this->once())->method('setLastVisitTime')->with($this->isInstanceOf(DateTimeImmutable::class));
 
         // simulate flush throws exception
         $this->entityManagerMock->expects($this->once())->method('flush')->willThrowException(new Exception('DB error'));

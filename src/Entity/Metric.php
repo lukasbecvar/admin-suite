@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -34,8 +35,8 @@ class Metric
     #[ORM\Column(length: 255)]
     private ?string $service_name = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    private ?DateTimeInterface $time = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private ?DateTimeImmutable $time = null;
 
     /**
      * Get database ID of the metric
@@ -122,9 +123,9 @@ class Metric
     /**
      * Get time of the metric
      *
-     * @return DateTimeInterface|null The time of the metric or null if not found
+     * @return DateTimeImmutable|null The time of the metric or null if not found
      */
-    public function getTime(): ?DateTimeInterface
+    public function getTime(): ?DateTimeImmutable
     {
         return $this->time;
     }
@@ -138,7 +139,7 @@ class Metric
      */
     public function setTime(DateTimeInterface $time): static
     {
-        $this->time = $time;
+        $this->time = DateTimeImmutable::createFromInterface($time);
 
         return $this;
     }
