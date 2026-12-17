@@ -1,5 +1,5 @@
 /* admin-suite frontend webpack builder */
-const Encore = require('@symfony/webpack-encore');
+import Encore from '@symfony/webpack-encore';
  
 Encore
     // set build path
@@ -55,7 +55,6 @@ Encore
     .enableSassLoader()
     .enableSingleRuntimeChunk()
     .cleanupOutputBeforeBuild()
-    .enableBuildNotifications()
     .enableSourceMaps(!Encore.isProduction())
     .enableVersioning(Encore.isProduction())
 
@@ -102,10 +101,17 @@ Encore
             }
         };
     })
+    // disable preset-env polyfills (removed in babel 8) and inject core-js polyfills by usage
     .configureBabelPresetEnv((config) => {
-        config.useBuiltIns = 'usage';
-        config.corejs = '3.23';
+        config.useBuiltIns = false;
+        delete config.corejs;
+    })
+    .configureBabel((config) => {
+        config.plugins.push(['babel-plugin-polyfill-corejs3', {
+            method: 'usage-global',
+            version: '3.51'
+        }]);
     })
 ;
 
-module.exports = Encore.getWebpackConfig();
+export default await Encore.getWebpackConfig();

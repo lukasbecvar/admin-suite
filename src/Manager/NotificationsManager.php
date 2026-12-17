@@ -3,10 +3,9 @@
 namespace App\Manager;
 
 use Exception;
-use RuntimeException;
 use App\Util\AppUtil;
 use DateTimeImmutable;
-use Minishlink\WebPush\Utils;
+use Minishlink\WebPush\VAPID;
 use Minishlink\WebPush\WebPush;
 use Minishlink\WebPush\Subscription;
 use App\Entity\NotificationSubscriber;
@@ -159,7 +158,7 @@ class NotificationsManager
 
         try {
             // generate VAPID keys
-            $vapidKeys = $this->createVapidKeys();
+            $vapidKeys = VAPID::createVapidKeys();
 
             // update VAPID keys in .env file
             $this->appUtil->updateEnvValue('PUSH_NOTIFICATIONS_VAPID_PUBLIC_KEY', $vapidKeys['publicKey']);
@@ -395,60 +394,5 @@ class NotificationsManager
                 code: Response::HTTP_INTERNAL_SERVER_ERROR
             );
         }
-    }
-
-    /**
-     * Create new VAPID key pair (P-256 elliptic curve)
-     *
-     * @throws RuntimeException When key conversion fails
-     *
-     * @return array{publicKey: string, privateKey: string} The base64url encoded VAPID keys
-     */
-    private function createVapidKeys(): array
-    {
-        // generate elliptic curve key
-        $jwk = (new JWKFactory())->ec('P-256');
-
-        // get private key component
-        $privateKeyComponent = $jwk->get('d');
-        if (!is_string($privateKeyComponent)) {
-            throw new RuntimeException('Failed to get VAPID private key component');
-        }
-
-        // convert keys to binary format
-        $binaryPublicKey = hex2bin(Utils::serializePublicKeyFromJWK($jwk));
-        $binaryPrivateKey = str_pad($this->base64UrlDecode($privateKeyComponent), 32, "\0", STR_PAD_LEFT);
-        if ($binaryPublicKey === false) {
-            throw new RuntimeException('Failed to convert VAPID public key from hexadecimal to binary');
-        }
-
-        return [
-            'publicKey' => $this->base64UrlEncode($binaryPublicKey),
-            'privateKey' => $this->base64UrlEncode($binaryPrivateKey)
-        ];
-    }
-
-    /**
-     * Encode binary data to base64url format (without padding)
-     *
-     * @param string $data The binary data
-     *
-     * @return string The base64url encoded string
-     */
-    private function base64UrlEncode(string $data): string
-    {
-        return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
-    }
-
-    /**
-     * Decode base64url encoded string to binary data
-     *
-     * @param string $data The base64url encoded string
-     *
-     * @return string The decoded binary data
-     */
-    private function base64UrlDecode(string $data): string
-    {
-        return (string) base64_decode(strtr($data, '-_', '+/'), true);
     }
 }
