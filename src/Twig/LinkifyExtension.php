@@ -17,12 +17,14 @@ class LinkifyExtension extends AbstractExtension
     /**
      * Get filters provided by this extension
      *
+     * Input of linkify is escaped by twig before link conversion (unless it is already marked as safe)
+     *
      * @return array<TwigFilter> Array of Twig filters
      */
     public function getFilters(): array
     {
         return [
-            new TwigFilter('linkify', [$this, 'linkifyText'], ['is_safe' => ['html']])
+            new TwigFilter('linkify', [$this, 'linkifyText'], ['pre_escape' => 'html', 'is_safe' => ['html']])
         ];
     }
 

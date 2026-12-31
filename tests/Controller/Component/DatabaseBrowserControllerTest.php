@@ -582,6 +582,27 @@ class DatabaseBrowserControllerTest extends CustomTestCase
     }
 
     /**
+     * Test database console escapes html in query output
+     *
+     * @return void
+     */
+    public function testDatabaseConsoleEscapesQueryOutput(): void
+    {
+        // use hex literal to simulate html stored in database (query input itself is escaped by middleware)
+        $this->client->request('POST', '/manager/database/console', [
+            'query_console_form' => [
+                'csrf_token' => $this->getCsrfToken($this->client, 'query_console_form'),
+                'query' => 'SELECT 0x' . bin2hex('<script>xss()</script>') . ';'
+            ]
+        ]);
+
+        // assert response
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+        $this->assertSelectorTextContains('#query-output', '<script>xss()</script>');
+        $this->assertSelectorNotExists('#query-output script');
+    }
+
+    /**
      * Test database dump download returns SQL file
      *
      * @return void

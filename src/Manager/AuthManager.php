@@ -280,7 +280,7 @@ class AuthManager
         // log invalid credentials login try
         $this->logManager->log(
             name: 'authenticator',
-            message: 'invalid login user: ' . $username . ':' . $password,
+            message: 'invalid login user: ' . $username,
             level: LogManager::LEVEL_CRITICAL
         );
 
@@ -671,7 +671,7 @@ class AuthManager
         if ($user === null) {
             $this->logManager->log(
                 name: 'api-authentication',
-                message: 'invalid api key authentication with token: ' . $token,
+                message: 'invalid api key authentication',
                 level: LogManager::LEVEL_CRITICAL
             );
             return false;

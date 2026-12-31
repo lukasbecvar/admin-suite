@@ -104,6 +104,7 @@
 									{% set color = isRunning ? 'red' : 'green' %}
 									{% set title = (isRunning ? 'Stop' : 'Start') ~ ' service' %}
 									<form action={{ path('app_action_runner') }} method="POST" class="inline">
+										<input type="hidden" name="csrf_token" value={{ csrf_token('internal-csrf-token') }}>
 										<input type="hidden" name="service" value="ufw">
 										<input type="hidden" name="action" value={{ action }}>
 										<input type="hidden" name="referer" value="app_manager_monitoring">
@@ -139,6 +140,7 @@
 											{% set color = isRunning ? 'red' : 'green' %}
 											{% set title = label ~ ' service' %}
 											<form action={{ path('app_action_runner') }} method="POST" class="inline">
+												<input type="hidden" name="csrf_token" value={{ csrf_token('internal-csrf-token') }}>
 												<input type="hidden" name="service" value={{ service.service_name }}>
 												<input type="hidden" name="action" value={{ action }}>
 												<input type="hidden" name="referer" value="app_manager_monitoring">

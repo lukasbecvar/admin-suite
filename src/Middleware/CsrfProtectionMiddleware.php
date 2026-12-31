@@ -47,6 +47,11 @@ class CsrfProtectionMiddleware
             return;
         }
 
+        // skip backend api calls (browser cannot send API-KEY header cross-site without CORS approval)
+        if (str_starts_with($request->getPathInfo(), '/api/') && (string) $request->headers->get('API-KEY') !== '') {
+            return;
+        }
+
         // get controller atributes
         $controller = $request->attributes->get('_controller');
 

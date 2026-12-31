@@ -381,7 +381,7 @@ class AuthManagerTest extends TestCase
         // expect log manager call
         $this->logManagerMock->expects($this->once())->method('log')->with(
             'authenticator',
-            'invalid login user: testuser:testpassword',
+            'invalid login user: testuser',
             LogManager::LEVEL_CRITICAL
         );
 
@@ -1056,7 +1056,7 @@ class AuthManagerTest extends TestCase
         // expect log manager call
         $this->logManagerMock->expects($this->once())->method('log')->with(
             'api-authentication',
-            'invalid api key authentication with token: ' . $token,
+            'invalid api key authentication',
             LogManager::LEVEL_CRITICAL
         );
 

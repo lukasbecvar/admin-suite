@@ -2,6 +2,8 @@
 
 namespace App\Tests\Twig;
 
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
 use App\Twig\LinkifyExtension;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -88,5 +90,30 @@ class LinkifyExtensionTest extends TestCase
 
         // assert result
         $this->assertEquals($expected, $result);
+    }
+
+    /**
+     * Test linkify filter escapes html in twig template
+     *
+     * @return void
+     */
+    public function testLinkifyFilterEscapesHtmlInTemplate(): void
+    {
+        $twig = new Environment(new ArrayLoader([
+            'plain' => '{{ text|linkify }}',
+            'escaped' => '{{ text|e|linkify }}'
+        ]), ['autoescape' => 'html']);
+        $twig->addExtension($this->linkifyExtension);
+
+        // assert html is escaped
+        $payload = '<img src=x onerror=alert(1)>';
+        $this->assertSame('&lt;img src=x onerror=alert(1)&gt;', $twig->render('plain', ['text' => $payload]));
+
+        // assert already escaped input is not escaped twice
+        $this->assertSame('&lt;img src=x onerror=alert(1)&gt;', $twig->render('escaped', ['text' => $payload]));
+
+        // assert link cannot break out of href attribute
+        $this->assertStringNotContainsString('" onmouseover', $twig->render('plain', ['text' => 'http://a.b/" onmouseover=alert(1)']));
+        $this->assertStringContainsString('<a href="http://a.b"', $twig->render('plain', ['text' => 'http://a.b']));
     }
 }

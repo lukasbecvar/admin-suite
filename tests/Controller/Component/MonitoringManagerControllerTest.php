@@ -2,7 +2,10 @@
 
 namespace App\Tests\Controller\Component;
 
+use DateTimeImmutable;
+use App\Entity\ServiceVisitor;
 use App\Tests\CustomTestCase;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -35,7 +38,7 @@ class MonitoringManagerControllerTest extends CustomTestCase
      */
     public function testLoadMonitoringManagerPage(): void
     {
-        $this->client->request('GET', '/manager/monitoring');
+        $crawler = $this->client->request('GET', '/manager/monitoring');
 
         // assert response
         $this->assertSelectorTextContains('title', 'Admin suite');
@@ -49,6 +52,11 @@ class MonitoringManagerControllerTest extends CustomTestCase
         $this->assertSelectorTextContains('body', 'HTTP Services');
         $this->assertSelectorTextContains('body', 'SLA History');
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        // assert all service action forms contain CSRF token
+        $forms = $crawler->filter('form[action="/service/action/runner"]');
+        $this->assertGreaterThan(0, $forms->count());
+        $this->assertCount($forms->count(), $forms->filter('input[name="csrf_token"]:not([value=""])'));
     }
 
     /**
@@ -79,7 +87,7 @@ class MonitoringManagerControllerTest extends CustomTestCase
      */
     public function testLoadServiceDetailPage(): void
     {
-        $this->client->request('GET', '/manager/monitoring/service?service_name=apache2');
+        $crawler = $this->client->request('GET', '/manager/monitoring/service?service_name=apache2');
 
         // assert response
         $this->assertSelectorTextContains('title', 'Admin suite');
@@ -93,6 +101,11 @@ class MonitoringManagerControllerTest extends CustomTestCase
         $this->assertSelectorTextContains('body', 'Service Actions');
         $this->assertSelectorExists('button:contains("Restart Service")');
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        // assert all service action forms contain CSRF token
+        $forms = $crawler->filter('form[action="/service/action/runner"]');
+        $this->assertGreaterThan(0, $forms->count());
+        $this->assertCount($forms->count(), $forms->filter('input[name="csrf_token"]:not([value=""])'));
     }
 
     /**
@@ -128,5 +141,58 @@ class MonitoringManagerControllerTest extends CustomTestCase
 
         // assert response
         $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    /**
+     * Test service detail page escapes stored visitor referers
+     *
+     * @return void
+     */
+    public function testServiceDetailPageEscapesVisitorReferers(): void
+    {
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        // store malicious referers (short, long and url with attribute injection)
+        $referers = [
+            '<script>xss1()</script>',
+            'x onmouseover=xss2() long-enough-to-be-truncated',
+            'https://evil.test/ onmouseover=xss3() long-enough'
+        ];
+        $visitors = [];
+        foreach ($referers as $index => $referer) {
+            $visitor = new ServiceVisitor();
+            $visitor->setServiceName('becvar.xyz')
+                ->setLastVisitTime(new DateTimeImmutable('+1 day'))
+                ->setIpAddress('192.0.2.' . $index)
+                ->setLocation('Unknown')
+                ->setReferer($referer)
+                ->setUserAgent('Test Agent');
+            $entityManager->persist($visitor);
+            $visitors[] = $visitor;
+        }
+        $entityManager->flush();
+
+        try {
+            $crawler = $this->client->request('GET', '/manager/monitoring/service?service_name=becvar.xyz');
+
+            // assert response
+            $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+            $content = (string) $this->client->getResponse()->getContent();
+            $this->assertStringContainsString('&lt;script&gt;xss1()&lt;/script&gt;', $content);
+            $this->assertStringNotContainsString('<script>xss1()', $content);
+            $this->assertCount(0, $crawler->filter('[onmouseover]'));
+        } finally {
+            // remove testing data
+            /** @var EntityManagerInterface $entityManager */
+            $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+            foreach ($visitors as $visitor) {
+                $storedVisitor = $entityManager->find(ServiceVisitor::class, $visitor->getId());
+                if ($storedVisitor !== null) {
+                    $entityManager->remove($storedVisitor);
+                }
+            }
+            $entityManager->flush();
+        }
     }
 }

@@ -43,6 +43,7 @@ class TerminalControllerTest extends CustomTestCase
         $this->assertSelectorTextContains('body', 'Terminal');
         $this->assertSelectorExists('a[title="Back to dashboard"]');
         $this->assertSelectorExists('input[id="command"]');
+        $this->assertSelectorExists('#terminal[data-csrf]:not([data-csrf=""])');
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
     }
 }

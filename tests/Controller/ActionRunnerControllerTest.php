@@ -78,6 +78,7 @@ class ActionRunnerControllerTest extends CustomTestCase
 
         // create request
         $this->client->request('POST', '/service/action/runner', [
+            'csrf_token' => $this->getCsrfToken($this->client),
             'service' => 'ufw',
             'action' => 'enable',
             'referer' => 'app_dashboard'
@@ -86,5 +87,31 @@ class ActionRunnerControllerTest extends CustomTestCase
         // assert response
         $this->assertResponseRedirects('/dashboard');
         $this->assertResponseStatusCodeSame(Response::HTTP_FOUND);
+    }
+
+    /**
+     * Test submit service action runner without CSRF token
+     *
+     * @return void
+     */
+    public function testSubmitServiceActionRunnerWithoutCsrfToken(): void
+    {
+        // simulate user authentication
+        $this->simulateLogin($this->client);
+
+        // expect service action is not executed
+        $serviceManagerMock = $this->createMock(ServiceManager::class);
+        $serviceManagerMock->expects($this->never())->method('runSystemdAction');
+        $this->client->getContainer()->set(ServiceManager::class, $serviceManagerMock);
+
+        // create request
+        $this->client->request('POST', '/service/action/runner', [
+            'service' => 'ufw',
+            'action' => 'disable',
+            'referer' => 'app_dashboard'
+        ]);
+
+        // assert response
+        $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
     }
 }

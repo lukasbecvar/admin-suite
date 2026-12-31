@@ -7,7 +7,6 @@ use App\Manager\AuthManager;
 use App\Manager\ErrorManager;
 use App\Manager\ServiceManager;
 use App\Annotation\Authorization;
-use App\Annotation\CsrfProtection;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -40,7 +39,6 @@ class ActionRunnerController extends AbstractController
      *
      * @return Response The redirect response
      */
-    #[CsrfProtection(enabled: false)]
     #[Authorization(authorization: 'ADMIN')]
     #[Route('/service/action/runner', methods: ['POST'], name: 'app_action_runner')]
     public function runServiceAction(Request $request): Response

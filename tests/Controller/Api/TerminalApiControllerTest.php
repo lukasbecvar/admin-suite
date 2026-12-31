@@ -5,6 +5,7 @@ namespace App\Tests\Controller\Api;
 use App\Tests\CustomTestCase;
 use App\Controller\Api\TerminalApiController;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
@@ -18,6 +19,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 #[CoversClass(TerminalApiController::class)]
 class TerminalApiControllerTest extends CustomTestCase
 {
+    private string $csrfToken;
     private KernelBrowser $client;
 
     protected function setUp(): void
@@ -25,6 +27,57 @@ class TerminalApiControllerTest extends CustomTestCase
         $this->client = static::createClient();
 
         $this->simulateLogin($this->client);
+        $this->csrfToken = $this->getCsrfToken($this->client);
+    }
+
+    /**
+     * Protected terminal endpoints data provider
+     *
+     * @return array<string, array<int, string>> The endpoint paths
+     */
+    public static function provideProtectedEndpoints(): array
+    {
+        return [
+            'execute' => ['/api/system/terminal'],
+            'job start' => ['/api/system/terminal/job'],
+            'job stop' => ['/api/system/terminal/job/stop'],
+            'job input' => ['/api/system/terminal/job/input']
+        ];
+    }
+
+    /**
+     * Test terminal endpoints reject requests without CSRF token
+     *
+     * @param string $endpoint The endpoint path
+     *
+     * @return void
+     */
+    #[DataProvider('provideProtectedEndpoints')]
+    public function testTerminalEndpointsRejectRequestWithoutCsrfToken(string $endpoint): void
+    {
+        $this->client->request('POST', $endpoint, [
+            'command' => 'get_current_path_1181517815187484'
+        ]);
+
+        // assert response
+        $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        $this->assertStringContainsString('invalid csrf token', (string) $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * Test terminal endpoint is accessible with API key without CSRF token
+     *
+     * @return void
+     */
+    public function testExecuteTerminalCommandWithApiKeyWithoutCsrfToken(): void
+    {
+        $this->client->request('POST', '/api/system/terminal', server: [
+            'HTTP_API_KEY' => 'test-api-key'
+        ]);
+
+        // assert response
+        $this->assertSame('Error: command is not set', $this->client->getResponse()->getContent());
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
     }
 
     /**
@@ -34,7 +87,9 @@ class TerminalApiControllerTest extends CustomTestCase
      */
     public function testExecuteTerminalCommandWithEmptyCommand(): void
     {
-        $this->client->request('POST', '/api/system/terminal');
+        $this->client->request('POST', '/api/system/terminal', [
+            'csrf_token' => $this->csrfToken
+        ]);
 
         /** @var array<mixed> $response */
         $response = $this->client->getResponse()->getContent();
@@ -57,6 +112,7 @@ class TerminalApiControllerTest extends CustomTestCase
     public function testExecuteTerminalCommandWhenCommandIsNotAllowed(): void
     {
         $this->client->request('POST', '/api/system/terminal', [
+            'csrf_token' => $this->csrfToken,
             'command' => 'htop'
         ]);
 
@@ -81,6 +137,7 @@ class TerminalApiControllerTest extends CustomTestCase
     public function testExecuteTerminalCommandSuccessfully(): void
     {
         $this->client->request('POST', '/api/system/terminal', [
+            'csrf_token' => $this->csrfToken,
             'command' => 'ls'
         ]);
 
@@ -105,6 +162,7 @@ class TerminalApiControllerTest extends CustomTestCase
     public function testExecuteTerminalCommandToGetCurrentPath(): void
     {
         $this->client->request('POST', '/api/system/terminal', [
+            'csrf_token' => $this->csrfToken,
             'command' => 'get_current_path_1181517815187484'
         ]);
 
@@ -129,6 +187,7 @@ class TerminalApiControllerTest extends CustomTestCase
     public function testExecuteTerminalCommandToChangeToNonExistentDirectory(): void
     {
         $this->client->request('POST', '/api/system/terminal', [
+            'csrf_token' => $this->csrfToken,
             'command' => 'cd /non_existent_directory'
         ]);
 
@@ -166,7 +225,9 @@ class TerminalApiControllerTest extends CustomTestCase
      */
     public function testStartTerminalJobWithEmptyCommand(): void
     {
-        $this->client->request('POST', '/api/system/terminal/job');
+        $this->client->request('POST', '/api/system/terminal/job', [
+            'csrf_token' => $this->csrfToken
+        ]);
 
         /** @var array<mixed> $response */
         $response = json_decode(($this->client->getResponse()->getContent() ?: '{}'), true);
@@ -185,6 +246,7 @@ class TerminalApiControllerTest extends CustomTestCase
     public function testStartTerminalJobWithBlockedCommand(): void
     {
         $this->client->request('POST', '/api/system/terminal/job', [
+            'csrf_token' => $this->csrfToken,
             'command' => 'htop'
         ]);
 
@@ -205,6 +267,7 @@ class TerminalApiControllerTest extends CustomTestCase
     public function testStartTerminalJobReturnsJsonPayload(): void
     {
         $this->client->request('POST', '/api/system/terminal/job', [
+            'csrf_token' => $this->csrfToken,
             'command' => 'echo async-test'
         ]);
 
@@ -247,6 +310,7 @@ class TerminalApiControllerTest extends CustomTestCase
     public function testStopTerminalJobForUnknownProcess(): void
     {
         $this->client->request('POST', '/api/system/terminal/job/stop', [
+            'csrf_token' => $this->csrfToken,
             'jobId' => 'invalid-job-id'
         ]);
 
@@ -266,6 +330,7 @@ class TerminalApiControllerTest extends CustomTestCase
     public function testSendTerminalJobInputWithoutPayload(): void
     {
         $this->client->request('POST', '/api/system/terminal/job/input', [
+            'csrf_token' => $this->csrfToken,
             'jobId' => 'example'
         ]);
 
@@ -285,6 +350,7 @@ class TerminalApiControllerTest extends CustomTestCase
     public function testSendTerminalJobInputForUnknownJob(): void
     {
         $this->client->request('POST', '/api/system/terminal/job/input', [
+            'csrf_token' => $this->csrfToken,
             'jobId' => 'example',
             'input' => 'y'
         ]);

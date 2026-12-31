@@ -243,6 +243,7 @@
                                 {# CONTROL BUTTON FORM #}
                                 <div class="flex flex-wrap gap-2">
                                     <form action={{ path('app_action_runner') }} method="POST" class="inline">
+                                        <input type="hidden" name="csrf_token" value={{ csrf_token('internal-csrf-token') }}>
                                         <input type="hidden" name="service" value={{ serviceName }}>
                                         <input type="hidden" name="action" value="restart">
                                         <input type="hidden" name="referer" value="app_manager_monitoring">
@@ -259,6 +260,7 @@
                                     {% set icon = isRunning ? 'fas fa-stop' : 'fas fa-play' %}
                                     {% set color = isRunning ? 'red' : 'green' %}
                                     <form action={{ path('app_action_runner') }} method="POST" class="inline">
+                                        <input type="hidden" name="csrf_token" value={{ csrf_token('internal-csrf-token') }}>
                                         <input type="hidden" name="service" value={{ serviceName }}>
                                         <input type="hidden" name="action" value={{ action }}>
                                         <input type="hidden" name="referer" value="app_manager_monitoring">
@@ -392,8 +394,8 @@
                                                         <td class="px-2 py-2 text-gray-300">{{ visitor.ip_address }}</td>
                                                         <td class="px-2 py-2 text-gray-300">{{ visitor.location is defined ? visitor.location|replace({'/': ' - '}) : '' }}</td>
                                                         <td class="px-2 py-2 text-gray-300">
-                                                            {% if visitor.referer|length > 30 %}
-                                                                <a href={{ visitor.referer }} target="_blank" class="link transition-colors duration-200">
+                                                            {% if visitor.referer|length > 30 and visitor.referer matches '/^https?:\\/\\//i' %}
+                                                                <a href="{{ visitor.referer }}" target="_blank" rel="noopener noreferrer" class="link transition-colors duration-200">
                                                                     {{ visitor.referer|slice(0, 27) }}...
                                                                 </a>
                                                             {% else %}

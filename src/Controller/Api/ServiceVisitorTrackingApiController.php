@@ -79,7 +79,7 @@ class ServiceVisitorTrackingApiController extends AbstractController
         $serviceName = $data['service_name'] ?? null;
 
         // check if service name is set
-        if (empty($serviceName)) {
+        if (!is_string($serviceName) || $serviceName === '') {
             $response->setStatusCode(JsonResponse::HTTP_BAD_REQUEST);
             $response->setContent((string) json_encode([
                 'status' => 'error',
@@ -145,7 +145,7 @@ class ServiceVisitorTrackingApiController extends AbstractController
         }
 
         // check if request origin is allowed
-        if (!str_contains($serviceConfig[$serviceName]['url'], $requestOrigin)) {
+        if (!$this->isOriginAllowed($serviceConfig[$serviceName]['url'], $requestOrigin)) {
             $response->setStatusCode(JsonResponse::HTTP_FORBIDDEN);
             $response->setContent((string) json_encode([
                 'status' => 'error',
@@ -177,6 +177,11 @@ class ServiceVisitorTrackingApiController extends AbstractController
 
         // get visitor referer
         $referer = $data['referer'] ?? 'Unknown';
+
+        // accept only http(s) referer urls that fit into database column
+        if (!is_string($referer) || mb_strlen($referer) > 255 || preg_match('/^https?:\/\//i', $referer) !== 1) {
+            $referer = 'Unknown';
+        }
 
         // check if visitor is already registered
         if ($this->metricsManager->checkIfVisitorAlreadyRegistered($ipAddress, $serviceName)) {
@@ -238,5 +243,44 @@ class ServiceVisitorTrackingApiController extends AbstractController
             ], JSON_THROW_ON_ERROR));
             return $response;
         }
+    }
+
+    /**
+     * Check if request origin matches origin of the service url
+     *
+     * @param string $serviceUrl The configured service url
+     * @param string $requestOrigin The value of request origin header
+     *
+     * @return bool True if origins are the same, false otherwise
+     */
+    private function isOriginAllowed(string $serviceUrl, string $requestOrigin): bool
+    {
+        $serviceOrigin = $this->normalizeOrigin($serviceUrl);
+
+        return $serviceOrigin !== null && $serviceOrigin === $this->normalizeOrigin($requestOrigin);
+    }
+
+    /**
+     * Normalize url to origin format (scheme://host:port)
+     *
+     * @param string $url The url to normalize
+     *
+     * @return string|null The normalized origin or null if url is not valid http(s) url
+     */
+    private function normalizeOrigin(string $url): ?string
+    {
+        $parts = parse_url($url);
+        if ($parts === false || !isset($parts['scheme'], $parts['host'])) {
+            return null;
+        }
+
+        // get default port for http(s) scheme
+        $scheme = strtolower($parts['scheme']);
+        $defaultPort = ['http' => 80, 'https' => 443][$scheme] ?? null;
+        if ($defaultPort === null) {
+            return null;
+        }
+
+        return $scheme . '://' . strtolower($parts['host']) . ':' . ($parts['port'] ?? $defaultPort);
     }
 }

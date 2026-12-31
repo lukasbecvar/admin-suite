@@ -120,6 +120,32 @@ class FileSystemBrowserControllerTest extends CustomTestCase
     }
 
     /**
+     * Test file editor escapes file content
+     *
+     * @return void
+     */
+    #[Group('file-system')]
+    public function testFileEditEscapesFileContent(): void
+    {
+        $content = "</textarea><script>xss()</script>\n&lt;b&gt;";
+        $testFile = (string) tempnam(sys_get_temp_dir(), 'admin_suite_test_');
+        file_put_contents($testFile, $content);
+
+        try {
+            $crawler = $this->client->request('GET', '/filesystem/edit', [
+                'path' => $testFile
+            ]);
+
+            // assert whole content stays inside of editor
+            $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+            $this->assertSame($content, $crawler->filter('textarea#editor')->text(null, false));
+            $this->assertStringNotContainsString('<script>xss()', (string) $this->client->getResponse()->getContent());
+        } finally {
+            unlink($testFile);
+        }
+    }
+
+    /**
      * Test file edit with non-existent file
      *
      * @return void

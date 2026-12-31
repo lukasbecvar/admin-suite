@@ -30,6 +30,9 @@ document.addEventListener('DOMContentLoaded', function()
     // current user
     let currentUser = ''
 
+    // CSRF token required by terminal API
+    const csrfToken = terminalWrapper?.dataset.csrf ?? ''
+
     // API URL links
     const apiUrl = '/api/system/terminal'
     const asyncApiUrl = '/api/system/terminal/job'
@@ -197,6 +200,11 @@ document.addEventListener('DOMContentLoaded', function()
         })
     }
 
+    // build request body with CSRF token
+    function buildRequestBody(params = {}) {
+        return new URLSearchParams({ ...params, csrf_token: csrfToken }).toString()
+    }
+
     // fetch the current cwd from the server
     function getCurrentPath() {
         setTimeout(function() {
@@ -209,7 +217,7 @@ document.addEventListener('DOMContentLoaded', function()
                     updatePath()
                 }
             }
-            xhr.send('command=get_current_path_1181517815187484')
+            xhr.send(buildRequestBody({ command: 'get_current_path_1181517815187484' }))
         }, 50)
     }
 
@@ -225,7 +233,7 @@ document.addEventListener('DOMContentLoaded', function()
                     updateUser()
                 }
             }
-            xhr.send('command=whoami')
+            xhr.send(buildRequestBody({ command: 'whoami' }))
         }, 50)
     }
 
@@ -735,7 +743,7 @@ document.addEventListener('DOMContentLoaded', function()
                 })
             }
         }
-        xhr.send('command=' + encodeURIComponent(command))
+        xhr.send(buildRequestBody({ command }))
     }
 
     // start background command
@@ -748,7 +756,7 @@ document.addEventListener('DOMContentLoaded', function()
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded'
             },
-            body: 'command=' + encodeURIComponent(command)
+            body: buildRequestBody({ command })
         })
             .then(response => response.json())
             .then(data => {
@@ -848,7 +856,8 @@ document.addEventListener('DOMContentLoaded', function()
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded'
-            }
+            },
+            body: buildRequestBody()
         }).finally(() => {
             resetInlinePreview()
             appendMessage('^C', 'text-gray-400')
@@ -955,7 +964,7 @@ document.addEventListener('DOMContentLoaded', function()
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded'
             },
-            body: 'input=' + encodeURIComponent(payload)
+            body: buildRequestBody({ input: payload })
         })
             .then(response => response.json())
             .then(data => {

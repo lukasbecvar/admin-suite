@@ -35,7 +35,7 @@ class DashboardControllerTest extends CustomTestCase
      */
     public function testLoadDashboardPage(): void
     {
-        $this->client->request('GET', '/dashboard');
+        $crawler = $this->client->request('GET', '/dashboard');
 
         // assert response
         $this->assertSelectorTextContains('title', 'Admin suite');
@@ -67,5 +67,10 @@ class DashboardControllerTest extends CustomTestCase
         $this->assertSelectorTextContains('body', 'System Information');
         $this->assertSelectorTextContains('body', 'Database Statistics');
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        // assert all service action forms contain CSRF token
+        $forms = $crawler->filter('form[action="/service/action/runner"]');
+        $this->assertGreaterThan(0, $forms->count());
+        $this->assertCount($forms->count(), $forms->filter('input[name="csrf_token"]:not([value=""])'));
     }
 }

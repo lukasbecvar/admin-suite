@@ -171,4 +171,49 @@ class CsrfProtectionMiddlewareTest extends TestCase
         // call tested middleware
         $this->middleware->onKernelRequest($event);
     }
+
+    /**
+     * Test middleware skips api requests authenticated with API-KEY header
+     *
+     * @return void
+     */
+    public function testSkipsApiRequestWithApiKeyHeader(): void
+    {
+        $request = Request::create('/api/secure', 'POST');
+        $request->headers->set('API-KEY', 'token');
+        $request->attributes->set('_controller', self::class . '::testSkipsApiRequestWithApiKeyHeader');
+        $event = $this->createMock(RequestEvent::class);
+        $event->method('isMainRequest')->willReturn(true);
+        $event->method('getRequest')->willReturn($request);
+
+        // expect token validation not called
+        $this->tokenManager->expects($this->never())->method('isTokenValid');
+        $this->errorManager->expects($this->never())->method('handleError');
+
+        // call tested middleware
+        $this->middleware->onKernelRequest($event);
+    }
+
+    /**
+     * Test API-KEY header does not disable protection outside of api routes
+     *
+     * @return void
+     */
+    public function testApiKeyHeaderDoesNotSkipNonApiRequest(): void
+    {
+        $request = Request::create('/secure', 'POST');
+        $request->headers->set('API-KEY', 'token');
+        $request->attributes->set('_controller', self::class . '::testApiKeyHeaderDoesNotSkipNonApiRequest');
+        $event = $this->createMock(RequestEvent::class);
+        $event->method('isMainRequest')->willReturn(true);
+        $event->method('getRequest')->willReturn($request);
+
+        // expect error manager to handle error
+        $this->expectException(HttpException::class);
+        $this->errorManager->expects($this->once())->method('handleError')->with('invalid csrf token', Response::HTTP_FORBIDDEN)
+            ->willThrowException(new HttpException(Response::HTTP_FORBIDDEN));
+
+        // call tested middleware
+        $this->middleware->onKernelRequest($event);
+    }
 }

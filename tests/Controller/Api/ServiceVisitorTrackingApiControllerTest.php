@@ -8,6 +8,7 @@ use App\Manager\MetricsManager;
 use App\Manager\ServiceManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use App\Controller\Api\ServiceVisitorTrackingApiController;
@@ -71,6 +72,21 @@ class ServiceVisitorTrackingApiControllerTest extends CustomTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         $this->assertSame('error', $responseData['status']);
         $this->assertStringContainsString('Parameter "service_name" is required', $responseData['message']);
+    }
+
+    /**
+     * Test visitor tracking when service_name parameter is not string
+     *
+     * @return void
+     */
+    public function testVisitorTrackingWithNonStringServiceName(): void
+    {
+        $this->client->request('POST', '/api/monitoring/visitor/tracking', [], [], [
+            'CONTENT_TYPE' => 'application/json'
+        ], json_encode(['service_name' => ['test-service']]) ?: null);
+
+        // assert response
+        $this->assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
     }
 
     /**
@@ -302,5 +318,90 @@ class ServiceVisitorTrackingApiControllerTest extends CustomTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $this->assertSame('success', $responseData['status']);
         $this->assertStringContainsString('Visitor data updated', $responseData['message']);
+    }
+
+    /**
+     * Request origins data provider
+     *
+     * @return array<string, array{string, string, int}> The service url, request origin and expected status code
+     */
+    public static function provideOrigins(): array
+    {
+        return [
+            'exact match' => ['https://test.xyz', 'https://test.xyz', Response::HTTP_OK],
+            'service url with path' => ['https://test.xyz/app', 'https://test.xyz', Response::HTTP_OK],
+            'explicit default port' => ['https://test.xyz:443', 'https://test.xyz', Response::HTTP_OK],
+            'substring' => ['https://test.xyz', 'h', Response::HTTP_FORBIDDEN],
+            'host prefix' => ['https://test.xyz', 'https://test', Response::HTTP_FORBIDDEN],
+            'different scheme' => ['https://test.xyz', 'http://test.xyz', Response::HTTP_FORBIDDEN],
+            'different port' => ['https://test.xyz', 'https://test.xyz:8443', Response::HTTP_FORBIDDEN],
+            'null origin' => ['https://test.xyz', 'null', Response::HTTP_FORBIDDEN]
+        ];
+    }
+
+    /**
+     * Test visitor tracking request origin validation
+     *
+     * @param string $serviceUrl The configured service url
+     * @param string $origin The request origin
+     * @param int $expectedStatus The expected response status code
+     *
+     * @return void
+     */
+    #[DataProvider('provideOrigins')]
+    public function testVisitorTrackingOriginValidation(string $serviceUrl, string $origin, int $expectedStatus): void
+    {
+        $this->serviceManagerMock->method('getServicesList')->willReturn(['test-service' => ['type' => 'http', 'url' => $serviceUrl]]);
+        $this->visitorInfoUtilMock->method('getIP')->willReturn('127.0.0.1');
+
+        $this->client->request('POST', '/api/monitoring/visitor/tracking', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ORIGIN' => $origin
+        ], json_encode(['service_name' => 'test-service']) ?: null);
+
+        // assert response
+        $this->assertResponseStatusCodeSame($expectedStatus);
+    }
+
+    /**
+     * Invalid referers data provider
+     *
+     * @return array<string, array<int, mixed>> The invalid referer values
+     */
+    public static function provideInvalidReferers(): array
+    {
+        return [
+            'html' => ['<img src=x onerror=alert(1)>'],
+            'javascript url' => ['javascript:alert(1)//https://test.xyz'],
+            'non-string value' => [['https://test.xyz']],
+            'too long url' => ['https://test.xyz/' . str_repeat('a', 255)]
+        ];
+    }
+
+    /**
+     * Test visitor tracking stores invalid referer as unknown
+     *
+     * @param mixed $referer The referer value
+     *
+     * @return void
+     */
+    #[DataProvider('provideInvalidReferers')]
+    public function testVisitorTrackingWithInvalidReferer(mixed $referer): void
+    {
+        $this->serviceManagerMock->method('getServicesList')->willReturn(['test-service' => ['type' => 'http', 'url' => 'https://test.xyz']]);
+        $this->visitorInfoUtilMock->method('getIP')->willReturn('127.0.0.1');
+        $this->visitorInfoUtilMock->method('getUserAgent')->willReturn('Test Agent');
+
+        // expect referer replaced with unknown value
+        $this->metricsManagerMock->expects($this->once())->method('registerServiceVisitor')
+            ->with('test-service', '127.0.0.1', 'Unknown', 'Unknown', 'Test Agent');
+
+        $this->client->request('POST', '/api/monitoring/visitor/tracking', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ORIGIN' => 'https://test.xyz'
+        ], json_encode(['service_name' => 'test-service', 'referer' => $referer]) ?: null);
+
+        // assert response
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
     }
 }

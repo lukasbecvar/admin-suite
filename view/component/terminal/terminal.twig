@@ -21,7 +21,7 @@
     {# TERMINAL COMPONENT #}
     <div class="component" style="background: rgba(12, 17, 28, 255);">
         <div class="terminal-component">
-            <div id="terminal">
+            <div id="terminal" data-csrf="{{ csrf_token('internal-csrf-token') }}">
                 <pre id="output-container" class="whitespace-pre-wrap break-words"></pre>
                 <div id="command-container">
                     <div id="prompt-line">
