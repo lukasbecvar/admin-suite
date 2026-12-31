@@ -1,9 +1,8 @@
-# deploy app to production server
+# deploy app to production server (automatic deploy on release is disabled, manual run only)
 name: Deploy
 
 on:
-  release:
-    types: [created]
+  workflow_dispatch:
 
 jobs:
   deploy:
