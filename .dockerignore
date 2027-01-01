@@ -1,0 +1,32 @@
+# version control
+.git
+.github
+.gitignore
+
+# installed dependencies & build artifacts
+var
+vendor
+node_modules
+public/assets
+public/bundles
+composer.lock
+package-lock.json
+
+# development files
+docs
+tests
+scripts
+README.MD
+phpcs.xml
+phpstan.neon
+phpunit.xml
+src/DataFixtures
+docker-compose.yml
+.docker/services
+
+# local env & custom suite configs
+.env.prod
+.env.test
+/*.json
+!/composer.json
+!/package.json

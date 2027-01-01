@@ -16,10 +16,11 @@ Simple & user-friendly solution for monitoring and managing Linux servers, prima
 #### Development
 The complete stack for development is in Docker Compose, including PHP, Node, and Composer. You just need to run the ``sh docker-start-dev.sh`` script to launch it.
 #### Production
-The application is designed to run on bare-metal rather than as a containerized application. For this reason, it requires minimal software to operate, making it easy to install and manage. For example, the metrics component stores data in MySQL, and the cache uses the filesystem instead of Redis.
+The application is primarily designed to run on bare-metal, a [docker image](#docker) with limited host access is also available. For this reason, it requires minimal software to operate, making it easy to install and manage. For example, the metrics component stores data in MySQL, and the cache uses the filesystem instead of Redis.
 
 ## Index
 - [Installation](#installation)
+- [Docker](#docker)
 - [Configuration](#configuration)
 - [Requirements](#requirements)
 - [Authentication](#authentication)
@@ -41,6 +42,71 @@ Installation is very simple like any other PHP project.
 * Create systemd service for monitoring process (console command infinite loop) ([systemd-config](.docker/configs/monitoring-systemd.service))
 * Create main admin user using console command or web interface (webinterface allows to create user if users table is empty)
 * Create your custom suite configuration files in root directory (see [Configuration](#configuration))
+
+## Docker
+Each release publishes a docker image `ghcr.io/lukasbecvar/admin-suite` (tags `<release>` and `latest`, linux/amd64). The image contains the web server and the monitoring process, the database is not included and must run separately.
+
+Example `docker-compose.yml` with the official MySQL image:
+```yaml
+services:
+  admin-suite:
+    image: ghcr.io/lukasbecvar/admin-suite:latest
+    restart: unless-stopped
+    depends_on:
+      - mysql
+    ports:
+      - "8080:80"
+    environment:
+      TZ: Europe/Prague
+      APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env file}
+      ADMIN_CONTACT: admin@example.com
+      DATABASE_HOST: mysql
+      DATABASE_NAME: admin_suite
+      DATABASE_USERNAME: admin_suite
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env file}
+    volumes:
+      - ./services-monitoring.json:/var/www/services-monitoring.json
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: admin_suite
+      MYSQL_USER: admin_suite
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+volumes:
+  mysql-data:
+```
+Create the `services-monitoring.json` file next to the `docker-compose.yml` before the first start (use `{}` for no monitored services):
+```json
+{
+  "mysql": {
+    "service_name": "mysql",
+    "display_name": "MySQL",
+    "type": "tcp",
+    "ip": "mysql",
+    "port": 3306,
+    "monitoring": true,
+    "display": true
+  }
+}
+```
+Generate secrets and start the containers:
+```bash
+echo "APP_SECRET=$(openssl rand -hex 16)" >> .env
+echo "DATABASE_PASSWORD=$(openssl rand -hex 16)" >> .env
+docker compose up -d
+```
+* Open `http://localhost:8080/register` and create the first user **immediately**, the registration is open until a user exists
+* Grant the admin role to the user: `docker compose exec -u www-data admin-suite php bin/console app:user:update:role <username> OWNER`
+* The database is created and migrated automatically on container start. To use an existing database server, remove the `mysql` service and change the `DATABASE_*` variables.
+* All variables from [Configuration](#configuration) can be set in `environment`, unset variables use default values.
+* Keep `APP_SECRET` unchanged, it is used to encrypt stored data.
+* The app sees only the container, not the host. Systemd services, UFW and journalctl are not available in docker, use `http` and `tcp` monitoring.
 
 ## Configuration
 #### Environment variables
