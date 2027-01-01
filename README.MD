@@ -129,7 +129,20 @@ Backend-to-backend consumers can call any `/api/**` route by reusing an existing
 
 ## Monitoring
 #### Services monitoring
-HTTP and systemd services monitoring is ensured by a console command (infinite loop) ``console app:monitoring:process``. This command needs to be run as a service, and the monitored services should be defined in the services config file in config/suite/services-monitoring.json. it is necessary to set the monitoring interval and the SMTP server or push notifications in the environment variables for sending alerts. The status and monitoring data can then be viewed in the web dashboard page.
+HTTP, TCP and systemd services monitoring is ensured by a console command (infinite loop) ``console app:monitoring:process``. This command needs to be run as a service, and the monitored services should be defined in the services config file in config/suite/services-monitoring.json. it is necessary to set the monitoring interval and the SMTP server or push notifications in the environment variables for sending alerts. The status and monitoring data can then be viewed in the web dashboard page.
+#### TCP services
+To check if a TCP port is open, add a service with type `tcp`, `ip` (IP address or hostname) and `port` to the `services-monitoring.json` file. The service is offline when the connection is not established within 3 seconds.
+```json
+"database-server": {
+  "service_name": "database-server",
+  "display_name": "Database server",
+  "type": "tcp",
+  "ip": "192.168.1.10",
+  "port": 3306,
+  "monitoring": true,
+  "display": true
+}
+```
 #### Metrics
 The metrics component stores data during the monitoring process, so its function requires the monitoring process to be running. The metrics store average usage values for CPU, RAM, and storage during the interval set in ``.env`` as ``METRICS_SAVE_INTERVAL``.
 #### Metrics Collector for HTTP services

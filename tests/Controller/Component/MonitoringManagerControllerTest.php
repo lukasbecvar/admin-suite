@@ -4,9 +4,11 @@ namespace App\Tests\Controller\Component;
 
 use DateTimeImmutable;
 use App\Entity\ServiceVisitor;
+use App\Manager\ServiceManager;
 use App\Tests\CustomTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use App\Controller\Component\MonitoringManagerController;
@@ -193,6 +195,62 @@ class MonitoringManagerControllerTest extends CustomTestCase
                 }
             }
             $entityManager->flush();
+        }
+    }
+
+    /**
+     * Tcp service pages data provider
+     *
+     * @return array<string, array{string, bool, array<int, string>}> The page url, port status and expected texts
+     */
+    public static function provideTcpServicePages(): array
+    {
+        $detailUrl = '/manager/monitoring/service?service_name=db-server';
+
+        return [
+            'dashboard online' => ['/manager/monitoring', true, ['TCP Services', 'Database server', 'ONLINE', '192.0.2.10:3306']],
+            'dashboard offline' => ['/manager/monitoring', false, ['TCP Services', 'Database server', 'OFFLINE', '192.0.2.10:3306']],
+            'config' => ['/manager/monitoring/config', true, ['Database server', 'tcp', '192.0.2.10', '3306']],
+            'detail online' => [$detailUrl, true, ['TCP Service Details', 'ONLINE', '192.0.2.10', '3306']],
+            'detail offline' => [$detailUrl, false, ['TCP Service Details', 'OFFLINE', '192.0.2.10', '3306']]
+        ];
+    }
+
+    /**
+     * Test monitoring pages with tcp service
+     *
+     * @param string $url The page url
+     * @param bool $isOnline The port status
+     * @param array<int, string> $expectedTexts The expected page texts
+     *
+     * @return void
+     */
+    #[DataProvider('provideTcpServicePages')]
+    public function testLoadMonitoringPagesWithTcpService(string $url, bool $isOnline, array $expectedTexts): void
+    {
+        // mock service list with single tcp service
+        $serviceManagerMock = $this->createMock(ServiceManager::class);
+        $serviceManagerMock->method('isUfwRunning')->willReturn(!$isOnline);
+        $serviceManagerMock->method('checkTcpPort')->with('192.0.2.10', 3306)->willReturn(['isOnline' => $isOnline, 'responseTime' => 1.0]);
+        $serviceManagerMock->method('getServicesList')->willReturn([
+            'db-server' => [
+                'service_name' => 'db-server',
+                'display_name' => 'Database server',
+                'type' => 'tcp',
+                'ip' => '192.0.2.10',
+                'port' => 3306,
+                'monitoring' => true,
+                'display' => true
+            ]
+        ]);
+        self::getContainer()->set(ServiceManager::class, $serviceManagerMock);
+
+        $this->client->request('GET', $url);
+
+        // assert response
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+        foreach ($expectedTexts as $text) {
+            $this->assertSelectorTextContains('body', $text);
         }
     }
 }

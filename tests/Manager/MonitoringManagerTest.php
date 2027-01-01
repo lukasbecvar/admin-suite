@@ -805,14 +805,24 @@ class MonitoringManagerTest extends TestCase
                     'collect_metrics' => 'false',
                     'metrics_collector_url' => ''
                 ]
+            ],
+            [
+                'service_name' => 'database',
+                'display_name' => 'Database',
+                'monitoring' => true,
+                'type' => 'tcp',
+                'ip' => '192.0.2.10',
+                'port' => 3306
             ]
         ];
 
-        $this->cacheUtilMock->expects($this->exactly(2))->method('isCatched')->willReturn(false);
+        $this->cacheUtilMock->expects($this->exactly(3))->method('isCatched')->willReturn(false);
         $this->monitoringUtilMock->expects($this->once())->method('monitorSystemdService')
             ->with($this->symfonyStyleMock, $services[0], 5, $this->monitoringManager);
         $this->monitoringUtilMock->expects($this->once())->method('monitorHttpService')
             ->with($this->symfonyStyleMock, $services[1], 5, $this->monitoringManager);
+        $this->monitoringUtilMock->expects($this->once())->method('monitorTcpService')
+            ->with($this->symfonyStyleMock, $services[2], 5, $this->monitoringManager);
 
         // call tested method
         $this->monitoringManager->monitorServices($this->symfonyStyleMock, $services, 5);

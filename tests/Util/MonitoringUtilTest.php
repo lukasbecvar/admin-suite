@@ -290,4 +290,79 @@ class MonitoringUtilTest extends TestCase
         // call tested method
         $this->monitoringUtil->monitorHttpService($this->symfonyStyleMock, $service, 6, $this->monitoringManagerMock);
     }
+
+    /**
+     * Create a example tcp service configuration
+     *
+     * @return array<string, mixed> The service configuration
+     */
+    private function getTcpServiceConfig(): array
+    {
+        return [
+            'service_name' => 'db',
+            'display_name' => 'Database',
+            'monitoring' => true,
+            'type' => 'tcp',
+            'ip' => '192.0.2.10',
+            'port' => 3306
+        ];
+    }
+
+    /**
+     * Test monitoring tcp service when port is open
+     *
+     * @return void
+     */
+    public function testMonitorTcpServiceWhenPortIsOpen(): void
+    {
+        $this->serviceManagerMock->expects($this->once())->method('checkTcpPort')->with('192.0.2.10', 3306)
+            ->willReturn(['isOnline' => true, 'responseTime' => 2.0]);
+        $this->monitoringManagerMock->expects($this->once())->method('handleMonitoringStatus')
+            ->with('db', 'online', 'Database is online');
+        $this->monitoringManagerMock->expects($this->never())->method('increaseDownTime');
+        $this->symfonyStyleMock->expects($this->once())->method('writeln')->with($this->stringContains('is online'));
+
+        // call tested method
+        $this->monitoringUtil->monitorTcpService($this->symfonyStyleMock, $this->getTcpServiceConfig(), 5, $this->monitoringManagerMock);
+    }
+
+    /**
+     * Test monitoring tcp service when port is closed
+     *
+     * @return void
+     */
+    public function testMonitorTcpServiceWhenPortIsClosed(): void
+    {
+        $this->serviceManagerMock->expects($this->once())->method('checkTcpPort')
+            ->willReturn(['isOnline' => false, 'responseTime' => 3000.0]);
+        $this->monitoringManagerMock->expects($this->once())->method('handleMonitoringStatus')
+            ->with('db', 'not-online', $this->stringContains('192.0.2.10:3306'));
+        $this->monitoringManagerMock->expects($this->once())->method('increaseDownTime')->with('db', 5);
+        $this->symfonyStyleMock->expects($this->once())->method('writeln')->with($this->stringContains('is offline'));
+
+        // call tested method
+        $this->monitoringUtil->monitorTcpService($this->symfonyStyleMock, $this->getTcpServiceConfig(), 5, $this->monitoringManagerMock);
+    }
+
+    /**
+     * Test monitoring tcp service with missing port in configuration
+     *
+     * @return void
+     */
+    public function testMonitorTcpServiceWithInvalidConfiguration(): void
+    {
+        $service = $this->getTcpServiceConfig();
+        unset($service['port']);
+
+        $this->errorManagerMock->expects($this->once())->method('logError')->with(
+            $this->stringContains('invalid tcp configuration'),
+            Response::HTTP_INTERNAL_SERVER_ERROR
+        );
+        $this->serviceManagerMock->expects($this->never())->method('checkTcpPort');
+        $this->monitoringManagerMock->expects($this->never())->method('handleMonitoringStatus');
+        $this->monitoringManagerMock->expects($this->never())->method('increaseDownTime');
+
+        // call tested method
+        $this->monitoringUtil->monitorTcpService($this->symfonyStyleMock, $service, 5, $this->monitoringManagerMock);
+    }
 }

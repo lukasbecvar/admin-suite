@@ -455,12 +455,15 @@
                     <ul>
                         <li><code>service_name</code>: Unique slug used in logs and API calls.</li>
                         <li><code>display_name</code>: Human friendly label rendered on the dashboard.</li>
-                        <li><code>type</code>: Either <code>systemd</code> (checked via <code>systemctl</code>) or
-                            <code>http</code> (polled via HTTP requests).</li>
+                        <li><code>type</code>: Either <code>systemd</code> (checked via <code>systemctl</code>),
+                            <code>http</code> (polled via HTTP requests) or <code>tcp</code> (checks if the port is
+                            open).</li>
                         <li><code>monitoring</code>/<code>display</code>: Toggle whether the service is actively checked
                             and/or shown in the UI without deleting the definition.</li>
                         <li><code>config_files</code>: List of files to expose in the detail drawer so operators can open
                             related configuration from the UI.</li>
+                        <li><code>ip</code>/<code>port</code> (TCP only): IP address (or hostname) and port number that must
+                            accept the connection within 3 seconds.</li>
                         <li><code>url</code> (HTTP only): Endpoint to call; <code>accept_codes</code> holds the HTTP
                             status codes that count as healthy; <code>max_response_time</code> expresses the SLA in
                             milliseconds.</li>
@@ -534,7 +537,7 @@
                 <h4>Services Monitoring</h4>
                 <p>The core of the service monitoring functionality relies on a dedicated console command
                     (<code>console app:monitoring:process</code>) that runs continuously in an infinite loop. This
-                    command actively checks the status of both HTTP-based services and systemd services. For robust
+                    command actively checks the status of HTTP-based, TCP and systemd services. For robust
                     operation, this command should be configured to run as a persistent systemd service on your server.
                 </p>
                 <p>Monitored services are meticulously defined within the

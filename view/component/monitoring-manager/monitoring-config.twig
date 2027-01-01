@@ -121,6 +121,49 @@
                                 </div>
                             </div>
                         </div>
+                    {% elseif service.type == 'tcp' %}
+                        <div class="bg-gray-800/50 border border-gray-700/50 sm:rounded">
+                            <div class="bg-gray-700/50 px-4 py-3 border-b border-gray-600/50">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 bg-green-500/20 rounded-full flex items-center justify-center">
+                                        <i class="fas fa-network-wired text-green-400"></i>
+                                    </div>
+                                    <h2 class="text-lg font-semibold text-gray-200">{{ service.display_name|e }}</h2>
+                                </div>
+                            </div>
+                            <div class="p-4">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="space-y-3">
+                                        <div>
+                                            <span class="text-gray-400 text-sm">Service Name:</span>
+                                            <p class="text-white font-medium">{{ service.service_name|e }}</p>
+                                        </div>
+                                        <div>
+                                            <span class="text-gray-400 text-sm">Display Name:</span>
+                                            <p class="text-white font-medium">{{ service.display_name|e }}</p>
+                                        </div>
+                                        <div>
+                                            <span class="text-gray-400 text-sm">IP Address:</span>
+                                            <p class="text-white font-medium">{{ service.ip|default('not set')|e }}</p>
+                                        </div>
+                                    </div>
+                                    <div class="space-y-3">
+                                        <div>
+                                            <span class="text-gray-400 text-sm">Port:</span>
+                                            <p class="text-white font-medium">{{ service.port|default('not set')|e }}</p>
+                                        </div>
+                                        <div>
+                                            <span class="text-gray-400 text-sm">Type:</span>
+                                            <p class="text-white font-medium">{{ service.type|e }}</p>
+                                        </div>
+                                        <div>
+                                            <span class="text-gray-400 text-sm">Display:</span>
+                                            <p class="text-white font-medium">{{ service.display|e ? 'Yes' : 'No' }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     {% endif %}
                 {% endfor %}
             </div>
