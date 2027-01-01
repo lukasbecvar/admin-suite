@@ -658,6 +658,9 @@ class MonitoringManager
                 case 'http':
                     $this->monitoringUtil->monitorHttpService($io, $service, $possibleDownTime, $this);
                     break;
+                case 'tcp':
+                    $this->monitoringUtil->monitorTcpService($io, $service, $possibleDownTime, $this);
+                    break;
                 default:
                     // log an error for unknown service types
                     $serviceName = $service['display_name'] ?? ($service['service_name'] ?? 'unknown service');

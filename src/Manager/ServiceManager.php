@@ -266,4 +266,37 @@ class ServiceManager
             'responseCode' => $httpCode
         ];
     }
+
+    /**
+     * Check if TCP port is open
+     *
+     * @param string $ip The IP address (or hostname) of the service
+     * @param int $port The TCP port number
+     * @param int $timeout The connection timeout in seconds
+     *
+     * @return array{isOnline: bool, responseTime: float} The results of the check
+     */
+    public function checkTcpPort(string $ip, int $port, int $timeout = 3): array
+    {
+        // check if connection target is valid
+        if ($ip === '' || $port < 1 || $port > 65535) {
+            return ['isOnline' => false, 'responseTime' => 0.0];
+        }
+
+        // wrap IPv6 address to brackets
+        $host = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? '[' . $ip . ']' : $ip;
+
+        // try to open connection (warning is suppressed because closed port is expected state)
+        $start = microtime(true);
+        $connection = @stream_socket_client('tcp://' . $host . ':' . $port, $errorCode, $errorMessage, $timeout);
+        $responseTime = round((microtime(true) - $start) * 1000);
+
+        // check if connection was established
+        if ($connection === false) {
+            return ['isOnline' => false, 'responseTime' => $responseTime];
+        }
+
+        fclose($connection);
+        return ['isOnline' => true, 'responseTime' => $responseTime];
+    }
 }

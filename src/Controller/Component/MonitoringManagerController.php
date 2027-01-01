@@ -179,6 +179,9 @@ class MonitoringManagerController extends AbstractController
             } elseif ($serviceConfig['type'] === 'http') {
                 $statusCheck = $this->serviceManager->checkWebsiteStatus($serviceConfig['url']);
                 $serviceStatus = $statusCheck['isOnline'] ? 'online' : 'offline';
+            } elseif ($serviceConfig['type'] === 'tcp') {
+                $statusCheck = $this->serviceManager->checkTcpPort((string) ($serviceConfig['ip'] ?? ''), (int) ($serviceConfig['port'] ?? 0));
+                $serviceStatus = $statusCheck['isOnline'] ? 'online' : 'offline';
             }
 
             // get monitoring status from database

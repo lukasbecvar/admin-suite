@@ -158,4 +158,38 @@ class ServiceManagerTest extends TestCase
         $this->assertIsFloat($result['responseTime']);
         $this->assertIsInt($result['responseCode']);
     }
+
+    /**
+     * Test check tcp port when port is open and after it is closed
+     *
+     * @return void
+     */
+    public function testCheckTcpPort(): void
+    {
+        // open tcp port on random free port
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $this->assertIsResource($server);
+        $port = (int) substr((string) strrchr((string) stream_socket_get_name($server, false), ':'), 1);
+
+        // assert open port
+        $result = $this->serviceManager->checkTcpPort('127.0.0.1', $port);
+        $this->assertTrue($result['isOnline']);
+        $this->assertGreaterThanOrEqual(0, $result['responseTime']);
+
+        // assert closed port
+        fclose($server);
+        $this->assertFalse($this->serviceManager->checkTcpPort('127.0.0.1', $port)['isOnline']);
+    }
+
+    /**
+     * Test check tcp port with invalid connection target
+     *
+     * @return void
+     */
+    public function testCheckTcpPortWithInvalidTarget(): void
+    {
+        $this->assertFalse($this->serviceManager->checkTcpPort('', 80)['isOnline']);
+        $this->assertFalse($this->serviceManager->checkTcpPort('127.0.0.1', 0)['isOnline']);
+        $this->assertFalse($this->serviceManager->checkTcpPort('127.0.0.1', 65536)['isOnline']);
+    }
 }

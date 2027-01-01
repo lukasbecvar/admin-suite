@@ -185,4 +185,53 @@ class MonitoringUtil
             );
         }
     }
+
+    /**
+     * Monitor tcp service (check if port is open)
+     *
+     * @param SymfonyStyle $io The Symfony command output decorator
+     * @param array<mixed> $service The service configuration array
+     * @param int $possibleDownTime The possible down time in minutes
+     * @param MonitoringManager $monitoringManager The MonitoringManager instance to call back to for status updates
+     *
+     * @return void
+     */
+    public function monitorTcpService(SymfonyStyle $io, array $service, int $possibleDownTime, MonitoringManager $monitoringManager): void
+    {
+        $ip = (string) ($service['ip'] ?? '');
+        $port = (int) ($service['port'] ?? 0);
+
+        // check if service config is valid
+        if ($ip === '' || $port < 1 || $port > 65535) {
+            $this->errorManager->logError(
+                message: 'service ' . $service['display_name'] . ' has invalid tcp configuration (ip and port in range 1-65535 are required)',
+                code: Response::HTTP_INTERNAL_SERVER_ERROR
+            );
+            return;
+        }
+
+        // check if port is open
+        $serviceStatus = $this->serviceManager->checkTcpPort($ip, $port);
+        $target = $ip . ':' . $port;
+        if ($serviceStatus['isOnline']) {
+            $monitoringManager->handleMonitoringStatus(
+                serviceName: $service['service_name'],
+                currentStatus: 'online',
+                message: $service['display_name'] . ' is online'
+            );
+            $io->writeln(
+                '[' . date('Y-m-d H:i:s') . '] monitoring: <fg=green>' . $service['display_name'] . ' is online (' . $target . ', response time: ' . $serviceStatus['responseTime'] . 'ms)</>'
+            );
+        } else {
+            $monitoringManager->handleMonitoringStatus(
+                serviceName: $service['service_name'],
+                currentStatus: 'not-online',
+                message: $service['display_name'] . ' is offline (port ' . $target . ' is not reachable)'
+            );
+            $monitoringManager->increaseDownTime($service['service_name'], $possibleDownTime);
+            $io->writeln(
+                '[' . date('Y-m-d H:i:s') . '] monitoring: <fg=red>' . $service['display_name'] . ' is offline (port ' . $target . ' is not reachable)</fg=red>'
+            );
+        }
+    }
 }
