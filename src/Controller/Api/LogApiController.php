@@ -206,7 +206,9 @@ class LogApiController extends AbstractController
                 $this->cacheUtil->deleteValue($sizeCacheKey);
                 $this->cacheUtil->setValue($sizeCacheKey, (string) $currentSize, 30);
             } else {
-                $command = "sudo journalctl --since '$lastTimestamp' -o short-iso | grep -v 'COMMAND=/usr/bin/journalctl' | grep -v 'pam_unix(sudo:session)'";
+                // use unix timestamp, timezone of the app and the docker host can be different
+                $since = '@' . strtotime((string) $lastTimestamp);
+                $command = $this->appUtil->getSudoPath() . "journalctl --since '$since' -o short-iso | grep -v 'COMMAND=/usr/bin/journalctl' | grep -v 'pam_unix(sudo:session)'";
                 $output = shell_exec($command);
                 if ($output == false) {
                     $output = '';

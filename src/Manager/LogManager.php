@@ -500,7 +500,7 @@ class LogManager
                 $exceptionFile = $exceptionFiles[$exceptionFile]['path'];
 
                 // delete exception file
-                if (file_exists($exceptionFile)) {
+                if ($this->fileSystemUtil->checkIfFileExist($exceptionFile)) {
                     // delete exception file
                     $this->fileSystemUtil->deleteFileOrDirectory($exceptionFile);
 

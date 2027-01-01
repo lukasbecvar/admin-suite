@@ -480,4 +480,108 @@ class ServerUtilTest extends TestCase
         $this->assertSame(100.0, $overloaded);
         $this->assertSame(0.0, $noLink);
     }
+
+    /**
+     * Enable host mode with fake docker host files
+     *
+     * @param array<string,string> $files The content of the host files indexed by path
+     *
+     * @return void
+     */
+    private function enableHostMode(array $files = []): void
+    {
+        // env command executes the command without changes
+        $this->appUtilMock->method('isHostModeEnabled')->willReturn(true);
+        $this->appUtilMock->method('getSudoPath')->willReturn('env ');
+        $this->appUtilMock->method('readSystemFile')->willReturnCallback(fn(string $path): string => $files[$path] ?? '');
+    }
+
+    /**
+     * Test detect default network interface from host routes
+     *
+     * @return void
+     */
+    public function testDetectDefaultInterfaceInHostMode(): void
+    {
+        $this->enableHostMode(['/proc/net/route' => implode("\n", [
+            "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT",
+            "wlan0\t00000000\t8A00000A\t0003\t0\t0\t600\t00000000\t0\t0\t0",
+            "ens3\t00000000\t0100000A\t0003\t0\t0\t100\t00000000\t0\t0\t0",
+            "docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0"
+        ])]);
+
+        $this->assertSame('ens3', $this->serverUtil->detectDefaultInterface());
+    }
+
+    /**
+     * Test detect default network interface without default route
+     *
+     * @return void
+     */
+    public function testDetectDefaultInterfaceWithoutDefaultRoute(): void
+    {
+        $this->enableHostMode();
+        $this->assertNull($this->serverUtil->detectDefaultInterface());
+    }
+
+    /**
+     * Test read network counters and link speed of the host interface
+     *
+     * @return void
+     */
+    public function testReadNetworkInterfaceInHostMode(): void
+    {
+        $this->enableHostMode([
+            '/proc/net/dev' => "Inter-| Receive | Transmit\n\n  hosteth9: 1000 1 0 0 0 0 0 0 2000 2 0 0 0 0 0 0\n",
+            '/sys/class/net/hosteth9/speed' => "2500\n"
+        ]);
+
+        $this->assertSame(['rx' => 1000, 'tx' => 2000], $this->serverUtil->readInterfaceCounters('hosteth9'));
+        $this->assertSame(2500, $this->serverUtil->detectInterfaceSpeed('hosteth9'));
+    }
+
+    /**
+     * Test get users from the docker host
+     *
+     * @return void
+     */
+    public function testGetLinuxUsersInHostMode(): void
+    {
+        $this->enableHostMode([
+            '/etc/passwd' => "root:x:0:0:root:/root:/bin/bash\nhostuser:x:1234:1234::/home/hostuser:/bin/bash\n",
+            '/etc/group' => "root:x:0:\nsudo:x:27:hostuser\n"
+        ]);
+
+        $users = $this->serverUtil->getLinuxUsers();
+        $this->assertSame(['root', 'hostuser'], array_column($users, 'username'));
+        $this->assertSame([false, true], array_column($users, 'has_sudo'));
+    }
+
+    /**
+     * Test process owner is resolved from the docker host users
+     *
+     * @return void
+     */
+    public function testGetProcessListInHostMode(): void
+    {
+        $this->enableHostMode(['/etc/passwd' => 'hostuser:x:' . posix_getuid() . ":1234::/home/hostuser:/bin/bash\n"]);
+
+        $users = array_column($this->serverUtil->getProcessList() ?? [], 'user', 'pid');
+        $this->assertSame('hostuser', $users[getmypid()] ?? null);
+    }
+
+    /**
+     * Test get storage usage of the docker host
+     *
+     * @return void
+     */
+    public function testGetStorageUsageInHostMode(): void
+    {
+        $this->enableHostMode();
+        $percentage = $this->serverUtil->getDriveUsagePercentage();
+
+        $this->assertGreaterThanOrEqual(0, $this->serverUtil->getStorageUsage());
+        $this->assertIsNumeric($percentage);
+        $this->assertLessThanOrEqual(100, (int) $percentage);
+    }
 }

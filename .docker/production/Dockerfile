@@ -44,6 +44,7 @@ COPY .docker/production/php.ini /usr/local/etc/php/php.ini
 COPY .docker/production/supervisord.conf /etc/supervisor/supervisord.conf
 COPY .docker/production/apache-site.conf /etc/apache2/sites-available/000-default.conf
 COPY --chmod=755 .docker/production/entrypoint.sh /usr/local/bin/admin-suite-entrypoint
+COPY --chmod=755 .docker/production/host-exec.sh /usr/local/bin/admin-suite-host
 
 # application files
 RUN rm -rf /var/www/html && chown www-data:www-data /var/www
@@ -51,13 +52,14 @@ COPY --from=backend --chown=www-data:www-data /app ./
 COPY --from=frontend --chown=www-data:www-data /app/public/assets ./public/assets
 COPY --chown=www-data:www-data .docker/production/services-monitoring.json ./config/suite/services-monitoring.json
 
-ENV APP_ENV=prod TZ=UTC
+ENV APP_ENV=prod TZ=UTC WEB_PORT=80 SUITE_CONFIG_DIR=/config HOST_MODE=false
 
 # create default env config (without secrets, all values can be overridden by container environment)
 # and warm up application cache
 USER www-data
 RUN echo 'APP_ENV=prod' > .env \
     && grep -vE '^(APP_SECRET|ANTI_LOG_TOKEN)=' .env.dev > .env.prod \
+    && sed -i 's/^NETWORK_INTERFACE=.*/NETWORK_INTERFACE=auto/' .env.prod \
     && rm -rf .env.dev .docker \
     && mkdir -p var/sessions/prod var/log \
     && php bin/console cache:warmup --no-interaction \
@@ -66,7 +68,7 @@ USER root
 
 EXPOSE 80
 STOPSIGNAL SIGTERM
-HEALTHCHECK --interval=30s --timeout=5s --start-period=120s CMD curl -fsS -o /dev/null http://127.0.0.1/robots.txt
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s CMD curl -fsS -o /dev/null "http://${WEB_HOST:-127.0.0.1}:${WEB_PORT}/robots.txt"
 
 ENTRYPOINT ["admin-suite-entrypoint"]
 CMD ["supervisord", "-c", "/etc/supervisor/supervisord.conf"]

@@ -1252,11 +1252,8 @@ class FileSystemBrowserController extends AbstractController
                 ], Response::HTTP_BAD_REQUEST);
             }
 
-            // create temp directory for chunks
+            // temp directory for chunks (created with the first chunk)
             $tempDir = sys_get_temp_dir() . '/admin_suite_upload_' . $fileId;
-            if (!$this->fileSystemUtil->isPathDirectory($tempDir)) {
-                $this->fileSystemUtil->createDirectory($tempDir, 0755);
-            }
 
             // save chunk to temp file
             $this->fileUploadUtil->saveUploadedChunk(
@@ -1405,7 +1402,7 @@ class FileSystemBrowserController extends AbstractController
                 }
 
                 // get file content
-                $fileContent = $this->fileSystemUtil->getFullFileContent($uploadedFile->getPathname());
+                $fileContent = (string) file_get_contents($uploadedFile->getPathname());
 
                 // save file
                 $result = $this->fileSystemUtil->saveFileContent($targetPath, $fileContent);

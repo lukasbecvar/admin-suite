@@ -80,7 +80,10 @@ class TerminalJobManager
             'working_directory' => $workingDirectory,
             'started_at' => $startedAt,
             'execution_mode' => 'interactive-runner',
-            'max_runtime' => $maxRuntime
+            'max_runtime' => $maxRuntime,
+            'host_command' => $this->appUtil->isHostModeEnabled()
+                ? $this->terminalUtil->buildHostCommand($command, $sudoUser, $workingDirectory)
+                : null
         ], JSON_PRETTY_PRINT);
 
         // check if metadata encoding was successful
@@ -238,7 +241,7 @@ class TerminalJobManager
     }
 
     /**
-     * Stop running job by sending SIGTERM
+     * Request stop of running job
      *
      * @param string $jobId The job identifier
      *
@@ -258,22 +261,7 @@ class TerminalJobManager
             return;
         }
 
+        // the job runner terminates the command (web user cannot send signals to processes of other users)
         $this->terminalUtil->requestStop($jobDirectory);
-        $pid = $this->terminalUtil->getPid($jobDirectory);
-
-        if ($pid === null) {
-            return;
-        }
-
-        if (!$this->terminalUtil->isProcessRunning($pid)) {
-            return;
-        }
-
-        if (function_exists('posix_kill')) {
-            @posix_kill($pid, SIGTERM);
-        } else {
-            $killProcess = Process::fromShellCommandline(sprintf('kill -TERM %d', $pid));
-            $killProcess->run();
-        }
     }
 }

@@ -51,6 +51,41 @@ class TerminalUtil
     }
 
     /**
+     * Resolve existing directory on the docker host
+     *
+     * @param string $directory The directory path
+     *
+     * @return string|null The absolute directory path or null if the directory is not accessible
+     */
+    public function resolveHostDirectory(string $directory): ?string
+    {
+        $command = 'sh -c ' . escapeshellarg('cd -- "$1" && pwd') . ' sh ' . escapeshellarg($directory) . ' 2>/dev/null';
+        exec($this->appUtil->getSudoPath() . $command, $output, $resultCode);
+
+        return $resultCode === 0 && isset($output[0]) ? $output[0] : null;
+    }
+
+    /**
+     * Build command used to execute terminal command on the docker host
+     *
+     * @param string $command The terminal command
+     * @param string $user The user that should execute the command
+     * @param string $workingDirectory The working directory on the docker host
+     *
+     * @return string The command
+     */
+    public function buildHostCommand(string $command, string $user, string $workingDirectory): string
+    {
+        return sprintf(
+            '%s-u %s -D %s bash -lc %s',
+            $this->appUtil->getSudoPath(),
+            escapeshellarg($user),
+            escapeshellarg($workingDirectory),
+            escapeshellarg($command)
+        );
+    }
+
+    /**
      * Get process ID for job if available
      *
      * @param string $jobDirectory The job directory path

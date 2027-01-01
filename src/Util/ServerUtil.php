@@ -38,6 +38,77 @@ class ServerUtil
     }
 
     /**
+     * Execute shell command on the monitored system (docker host when host mode is enabled)
+     *
+     * @param string $command The shell command
+     *
+     * @return string|false|null The command output
+     */
+    private function executeSystemCommand(string $command): string|false|null
+    {
+        if ($this->appUtil->isHostModeEnabled()) {
+            $command = $this->appUtil->getSudoPath() . 'sh -c ' . escapeshellarg($command);
+        }
+
+        return shell_exec($command);
+    }
+
+    /**
+     * Check if file exists on the monitored system (docker host when host mode is enabled)
+     *
+     * @param string $path The path to the file
+     *
+     * @return bool True if the file exists, false otherwise
+     */
+    private function isSystemFileExists(string $path): bool
+    {
+        if ($this->appUtil->isHostModeEnabled()) {
+            exec($this->appUtil->getSudoPath() . 'test -e ' . escapeshellarg($path), $output, $resultCode);
+            return $resultCode === 0;
+        }
+
+        return file_exists($path);
+    }
+
+    /**
+     * Get lines of system file (from the docker host when host mode is enabled)
+     *
+     * @param string $path The path to the file
+     *
+     * @return list<string>|false The file lines without empty lines, false if the file cannot be read
+     */
+    private function readSystemFileLines(string $path): array|false
+    {
+        if ($this->appUtil->isHostModeEnabled()) {
+            $content = $this->appUtil->readSystemFile($path);
+            return $content === '' ? false : array_values(array_filter(explode("\n", $content), fn($line) => $line !== ''));
+        }
+
+        return @file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    }
+
+    /**
+     * Get size of the root file system
+     *
+     * @return array{total: float, free: float} The total and free space in bytes
+     */
+    private function getRootDiskSpace(): array
+    {
+        if ($this->appUtil->isHostModeEnabled()) {
+            // output format: filesystem, total, used, available, capacity, mount point (in kilobytes)
+            $output = trim((string) $this->executeSystemCommand('df -kP / | tail -n 1'));
+            $columns = preg_split('/\s+/', $output);
+            if (is_array($columns) && count($columns) >= 6) {
+                return ['total' => (float) $columns[1] * 1024, 'free' => (float) $columns[3] * 1024];
+            }
+
+            throw new Exception('unable to read host disk space');
+        }
+
+        return ['total' => (float) disk_total_space('/'), 'free' => (float) disk_free_space('/')];
+    }
+
+    /**
      * Get host system uptime
      *
      * @return string The formatted host uptime
@@ -298,7 +369,8 @@ class ServerUtil
     public function getStorageUsage(): ?int
     {
         try {
-            $storageUsage = disk_total_space('/') - disk_free_space('/');
+            $diskSpace = $this->getRootDiskSpace();
+            $storageUsage = $diskSpace['total'] - $diskSpace['free'];
             return (int) ($storageUsage / 1073741824); // convert bytes to GB
         } catch (Exception $e) {
             $this->errorManager->handleError(
@@ -316,8 +388,9 @@ class ServerUtil
     public function getDriveUsagePercentage(): ?string
     {
         try {
-            $totalSpace = disk_total_space('/');
-            $freeSpace = disk_free_space('/');
+            $diskSpace = $this->getRootDiskSpace();
+            $totalSpace = $diskSpace['total'];
+            $freeSpace = $diskSpace['free'];
             $usedSpace = $totalSpace - $freeSpace;
 
             if ($totalSpace > 0) {
@@ -420,6 +493,10 @@ class ServerUtil
         }
 
         // linux
+        if ($this->appUtil->isHostModeEnabled()) {
+            $distro['operating_system'] = trim((string) $this->executeSystemCommand('cat /etc/*-release'));
+            return $distro;
+        }
         $releaseFiles = glob('/etc/*-release');
         $distroName = '';
         if (is_array($releaseFiles)) {
@@ -442,9 +519,10 @@ class ServerUtil
      */
     public function getSystemInstallInfo(): string
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        // host mode command is already executed as root
+        $sudoPath = $this->appUtil->isHostModeEnabled() ? '' : $this->appUtil->getSudoPath();
         $command = "$sudoPath tune2fs -l $(df / | tail -1 | awk '{print $1}') | grep 'Filesystem created'";
-        $output = shell_exec($command);
+        $output = $this->executeSystemCommand($command);
 
         // check if output is empty
         if (!$output) {
@@ -483,7 +561,7 @@ class ServerUtil
 
         // check if composer is installed
         if ($serviceName == strtolower('composer')) {
-            $composerPath = shell_exec('which composer');
+            $composerPath = $this->executeSystemCommand('which composer');
             if ($composerPath != null) {
                 return true;
             }
@@ -492,7 +570,7 @@ class ServerUtil
         // get list of installed packages (dpkg on linux, pkg on freebsd)
         if ($installedPackages === null) {
             $command = $this->appUtil->isHostRunningOnFreeBSD() ? 'pkg info' : 'dpkg -l';
-            $output = shell_exec($command);
+            $output = $this->executeSystemCommand($command);
             if ($output != null) {
                 $installedPackages = explode("\n", $output);
             }
@@ -531,6 +609,9 @@ class ServerUtil
     public function getNetworkStats(?string $interface = null, string $pingToIp = '8.8.8.8'): array
     {
         $interface = $interface ?: $this->appUtil->getEnvValue('NETWORK_INTERFACE') ?: 'eth0';
+        if ($interface === 'auto') {
+            $interface = $this->detectDefaultInterface() ?? 'eth0';
+        }
 
         // get network speed max from env (in Mbps) or try to auto-detect
         $maxSpeedMbps = (int) $this->appUtil->getEnvValue('NETWORK_SPEED_MAX');
@@ -652,7 +733,7 @@ class ServerUtil
         }
 
         // linux
-        $lines = @file('/proc/net/dev', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        $lines = $this->readSystemFileLines('/proc/net/dev');
         if ($lines === false) {
             return null;
         }
@@ -682,6 +763,38 @@ class ServerUtil
     }
 
     /**
+     * Detect network interface used by the default route
+     *
+     * @return string|null The network interface or null if default route is not found
+     */
+    public function detectDefaultInterface(): ?string
+    {
+        $defaultInterface = null;
+        $lowestMetric = PHP_INT_MAX;
+
+        // columns: interface, destination, gateway, flags, refcnt, use, metric, mask
+        foreach ($this->readSystemFileLines('/proc/net/route') ?: [] as $line) {
+            $columns = preg_split('/\s+/', trim($line));
+            if (!is_array($columns) || count($columns) < 8) {
+                continue;
+            }
+
+            // default route has empty destination and mask
+            if ($columns[1] !== '00000000' || $columns[7] !== '00000000') {
+                continue;
+            }
+
+            // prefer route with the lowest metric
+            if ((int) $columns[6] < $lowestMetric) {
+                $lowestMetric = (int) $columns[6];
+                $defaultInterface = $columns[0];
+            }
+        }
+
+        return $defaultInterface;
+    }
+
+    /**
      * Attempt to detect the link speed for a network interface
      *
      * @param string $interface The network interface
@@ -696,8 +809,10 @@ class ServerUtil
         }
 
         $speedPath = '/sys/class/net/' . basename($interface) . '/speed';
-        if (is_readable($speedPath)) {
-            $speedRaw = trim((string) file_get_contents($speedPath));
+        if ($this->appUtil->isHostModeEnabled() || is_readable($speedPath)) {
+            $speedRaw = $this->appUtil->isHostModeEnabled()
+                ? trim($this->appUtil->readSystemFile($speedPath))
+                : trim((string) file_get_contents($speedPath));
             if (is_numeric($speedRaw)) {
                 $speedValue = (int) $speedRaw;
                 if ($speedValue > 0) {
@@ -884,6 +999,7 @@ class ServerUtil
 
             // linux implementation
             $procDir = '/proc';
+            $hostUsers = $this->appUtil->isHostModeEnabled() ? $this->getHostUsernames() : null;
             $pids = array_filter(scandir($procDir), fn($pid) => is_numeric($pid));
             foreach ($pids as $pid) {
                 $statusFile = "$procDir/$pid/status";
@@ -899,7 +1015,11 @@ class ServerUtil
 
                 preg_match('/Uid:\s+(\d+)/', $statusContent, $matches);
                 $uid = $matches[1] ?? 'unknown';
-                $user = posix_getpwuid((int)$uid)['name'] ?? 'unknown';
+                if ($hostUsers !== null) {
+                    $user = $hostUsers[$uid] ?? 'unknown';
+                } else {
+                    $user = posix_getpwuid((int)$uid)['name'] ?? 'unknown';
+                }
 
                 $cmdline = file_get_contents($cmdlineFile);
                 if (!$cmdline) {
@@ -924,6 +1044,24 @@ class ServerUtil
     }
 
     /**
+     * Get usernames of the docker host users
+     *
+     * @return array<int|string,string> The usernames indexed by user id
+     */
+    private function getHostUsernames(): array
+    {
+        $usernames = [];
+        foreach ($this->readSystemFileLines('/etc/passwd') ?: [] as $line) {
+            $parts = explode(':', $line);
+            if (count($parts) >= 7) {
+                $usernames[$parts[2]] ??= $parts[0];
+            }
+        }
+
+        return $usernames;
+    }
+
+    /**
      * Check if system reboot is required
      *
      * @return bool True if reboot is required, false otherwise
@@ -931,17 +1069,17 @@ class ServerUtil
     public function isRebootRequired(): bool
     {
         // debian check
-        if (file_exists('/run/reboot-required')) {
+        if ($this->isSystemFileExists('/run/reboot-required')) {
             return true;
         }
 
         // rhel/centos check
-        if (file_exists('/var/run/reboot-required') || file_exists('/var/run/reboot-required.pkgs')) {
+        if ($this->isSystemFileExists('/var/run/reboot-required') || $this->isSystemFileExists('/var/run/reboot-required.pkgs')) {
             return true;
         }
 
         // check with "needs-restarting" (if available)
-        $needsRestart = shell_exec('command -v needs-restarting && needs-restarting -r 2>/dev/null');
+        $needsRestart = $this->executeSystemCommand('command -v needs-restarting && needs-restarting -r 2>/dev/null');
         if (!empty($needsRestart)) {
             return true;
         }
@@ -957,8 +1095,8 @@ class ServerUtil
     public function isUpdateAvailable(): bool
     {
         // debian check
-        if (file_exists('/usr/bin/apt-get')) {
-            $updates = shell_exec('apt list --upgradable 2>/dev/null | grep -c "upgradable"');
+        if ($this->isSystemFileExists('/usr/bin/apt-get')) {
+            $updates = $this->executeSystemCommand('apt list --upgradable 2>/dev/null | grep -c "upgradable"');
             if (!$updates) {
                 return false;
             }
@@ -968,8 +1106,8 @@ class ServerUtil
         }
 
         // rhel/centos check
-        if (file_exists('/usr/bin/dnf')) {
-            $updates = shell_exec('dnf check-update 2>/dev/null | grep -c "Available Packages"');
+        if ($this->isSystemFileExists('/usr/bin/dnf')) {
+            $updates = $this->executeSystemCommand('dnf check-update 2>/dev/null | grep -c "Available Packages"');
             if (!$updates) {
                 return false;
             }
@@ -979,8 +1117,8 @@ class ServerUtil
         }
 
         // fedora check
-        if (file_exists('/usr/bin/yum')) {
-            $updates = shell_exec('yum check-update 2>/dev/null | grep -Evc "^\s*$"');
+        if ($this->isSystemFileExists('/usr/bin/yum')) {
+            $updates = $this->executeSystemCommand('yum check-update 2>/dev/null | grep -Evc "^\s*$"');
             if (!$updates) {
                 return false;
             }
@@ -990,8 +1128,8 @@ class ServerUtil
         }
 
         // arch check
-        if (file_exists('/usr/bin/pacman')) {
-            $updates = shell_exec('checkupdates 2>/dev/null | wc -l');
+        if ($this->isSystemFileExists('/usr/bin/pacman')) {
+            $updates = $this->executeSystemCommand('checkupdates 2>/dev/null | wc -l');
             if (!$updates) {
                 return false;
             }
@@ -1054,7 +1192,7 @@ class ServerUtil
         }
 
         try {
-            $output = shell_exec('sudo ufw status');
+            $output = shell_exec($this->appUtil->getSudoPath() . 'ufw status');
         } catch (Exception $e) {
             $this->errorManager->handleError(
                 message: 'error to get ufw open ports: ' . $e->getMessage(),
@@ -1106,8 +1244,8 @@ class ServerUtil
     public function getLinuxUsers(): array
     {
         $users = [];
-        $passwdLines = @file('/etc/passwd', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        $groupLines = @file('/etc/group', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        $passwdLines = $this->readSystemFileLines('/etc/passwd');
+        $groupLines = $this->readSystemFileLines('/etc/group');
 
         if ($passwdLines === false || $groupLines === false) {
             return [];
@@ -1130,7 +1268,7 @@ class ServerUtil
 
                 // get user lock status via `passwd -S`
                 $isLocked = false;
-                $output = shell_exec('sudo passwd -S ' . escapeshellarg($username));
+                $output = shell_exec($this->appUtil->getSudoPath() . 'passwd -S ' . escapeshellarg($username));
                 if (is_string($output)) {
                     $statusParts = preg_split('/\s+/', trim($output));
                     if ($statusParts !== false) {

@@ -23,10 +23,10 @@ class FileUploadUtilTest extends TestCase
 {
     private string $tempDir;
     private string $secondTempDir;
-    private AppUtil|MockObject $appUtil;
+    private AppUtil & MockObject $appUtil;
     private FileUploadUtil $fileUploadUtil;
     private ErrorManager|MockObject $errorManager;
-    private FileSystemUtil|MockObject $fileSystemUtil;
+    private FileSystemUtil & MockObject $fileSystemUtil;
 
     protected function setUp(): void
     {
@@ -437,5 +437,28 @@ class FileUploadUtilTest extends TestCase
         if ($result && file_exists($targetPath)) {
             $this->assertEquals($expectedContent, file_get_contents($targetPath));
         }
+    }
+
+    /**
+     * Test chunk combination with target file on the docker host
+     *
+     * @return void
+     */
+    #[Group('file-upload')]
+    public function testCombineChunksInHostMode(): void
+    {
+        $this->appUtil->method('isHostModeEnabled')->willReturn(true);
+        $this->appUtil->method('getSudoPath')->willReturn('env ');
+        $this->fileSystemUtil->method('checkIfFileExist')->willReturnCallback(fn(string $path): bool => file_exists($path));
+
+        file_put_contents($this->tempDir . '/chunk_0', "a\0b");
+        file_put_contents($this->tempDir . '/chunk_1', 'c');
+        $targetPath = $this->secondTempDir . '/combined file.bin';
+
+        $this->assertTrue($this->fileUploadUtil->combineChunks($this->tempDir, $targetPath, 2));
+        $this->assertSame("a\0bc", file_get_contents($targetPath));
+
+        // target directory does not exist
+        $this->assertFalse($this->fileUploadUtil->combineChunks($this->tempDir, '/non/existent/file', 2));
     }
 }

@@ -15,13 +15,25 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class FileSystemUtil
 {
+    private bool $localOnly;
     private AppUtil $appUtil;
     private ErrorManager $errorManager;
 
-    public function __construct(AppUtil $appUtil, ErrorManager $errorManager)
+    public function __construct(AppUtil $appUtil, ErrorManager $errorManager, bool $localOnly = false)
     {
         $this->appUtil = $appUtil;
         $this->errorManager = $errorManager;
+        $this->localOnly = $localOnly;
+    }
+
+    /**
+     * Get the command prefix for file system commands
+     *
+     * @return string The command prefix with trailing space
+     */
+    private function getSudoPath(): string
+    {
+        return $this->localOnly ? $this->appUtil->getLocalSudoPath() : $this->appUtil->getSudoPath();
     }
 
     /**
@@ -33,7 +45,7 @@ class FileSystemUtil
      */
     public function checkIfFileExist(string $path): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         // use shell to check if file exists
         $escapedPath = escapeshellarg($path);
@@ -53,7 +65,7 @@ class FileSystemUtil
      */
     public function isPathDirectory(string $path): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         // use shell to check if path is a directory
         $escapedPath = escapeshellarg($path);
@@ -73,7 +85,7 @@ class FileSystemUtil
      */
     public function checkIfFileIsSymlink(string $path): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         // use shell to check if path is a symlink
         $escapedPath = escapeshellarg($path);
@@ -93,7 +105,7 @@ class FileSystemUtil
      */
     public function getFilePermissions(string $path): ?int
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
         $escapedPath = escapeshellarg($path);
         $statFormat = $this->appUtil->isHostRunningOnFreeBSD() ? '-f %Lp' : '-c %a';
         $cmd = "$sudoPath stat $statFormat $escapedPath 2>&1";
@@ -123,7 +135,7 @@ class FileSystemUtil
      */
     public function getFilesList(string $path, bool $recursive = false, ?int $page = null, ?int $limit = null): array
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         // set default path if is empty
         if (empty($path)) {
@@ -281,7 +293,7 @@ class FileSystemUtil
      */
     public function getFilesCount(string $path): int
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         // set default path if is empty
         if (empty($path)) {
@@ -323,7 +335,7 @@ class FileSystemUtil
      */
     public function isFileExecutable(string $path): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         // check file exists
         if (!$this->checkIfFileExist($path)) {
@@ -390,7 +402,7 @@ class FileSystemUtil
      */
     public function detectMediaType(string $path): string
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         // check if file exists
         if (!$this->checkIfFileExist($path)) {
@@ -469,7 +481,7 @@ class FileSystemUtil
      */
     public function getFileContent(string $path, ?int $maxLines = null, ?int $startLine = null): array
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         try {
             // check if path is directory
@@ -605,7 +617,7 @@ class FileSystemUtil
      */
     public function saveFileContent(string $path, string $content): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         try {
             // check if path is directory
@@ -628,7 +640,8 @@ class FileSystemUtil
             if ($fileInfo === false) {
                 $fileInfo = '';
             }
-            if (file_exists($path) && (strpos($fileInfo, 'shell script') !== false || str_ends_with($path, '.sh') || str_ends_with($path, '.bash'))) {
+            $fileExists = $this->checkIfFileExist($path);
+            if ($fileExists && (strpos($fileInfo, 'shell script') !== false || str_ends_with($path, '.sh') || str_ends_with($path, '.bash'))) {
                 $isShellScript = true;
             }
 
@@ -636,12 +649,13 @@ class FileSystemUtil
             $originalPerms = null;
             $fileOwner = null;
             $fileGroup = null;
-            if (file_exists($path)) {
-                $originalPerms = fileperms($path);
-                $fileInfo = stat($path);
-                if ($fileInfo !== false) {
-                    $fileOwner = $fileInfo['uid'];
-                    $fileGroup = $fileInfo['gid'];
+            if ($fileExists) {
+                $originalPerms = $this->getFilePermissions($path);
+                $ownerFormat = $this->appUtil->isHostRunningOnFreeBSD() ? "-f '%u %g'" : "-c '%u %g'";
+                $ownerInfo = (string) exec($sudoPath . 'stat ' . $ownerFormat . ' ' . escapeshellarg($path) . ' 2>/dev/null');
+                if (preg_match('/^(\d+) (\d+)$/', trim($ownerInfo), $ownerMatches) === 1) {
+                    $fileOwner = $ownerMatches[1];
+                    $fileGroup = $ownerMatches[2];
                 }
             }
 
@@ -671,10 +685,9 @@ class FileSystemUtil
                 throw new Exception('Failed to write to temporary file');
             }
 
-            // use cat to preserve line endings instead of tee FreeBSD uses sh instead of bash
-            $shell = $this->appUtil->isHostRunningOnFreeBSD() ? 'sh' : 'bash';
-            $command = $sudoPath . 'cat ' . escapeshellarg($tempFile) . ' > ' . escapeshellarg($path);
-            $output = shell_exec($sudoPath . $shell . ' -c ' . escapeshellarg($command) . ' 2>&1');
+            // pass content via stdin (temporary file is not accessible from the docker host)
+            $command = 'cat > ' . escapeshellarg($path);
+            $output = shell_exec($sudoPath . 'sh -c ' . escapeshellarg($command) . ' 2>&1 < ' . escapeshellarg($tempFile));
 
             // check if command was successful
             if ($output !== null && !empty($output)) {
@@ -723,10 +736,10 @@ class FileSystemUtil
      */
     public function isFileEditable(string $path): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         // check if file exists
-        if (!file_exists($path)) {
+        if (!$this->checkIfFileExist($path)) {
             return false;
         }
 
@@ -782,7 +795,7 @@ class FileSystemUtil
      */
     public function deleteFileOrDirectory(string $path): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         try {
             // check if path exists
@@ -832,7 +845,7 @@ class FileSystemUtil
      */
     public function renameFileOrDirectory(string $oldPath, string $newPath): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         try {
             // check if old path exists
@@ -879,11 +892,11 @@ class FileSystemUtil
      */
     public function createDirectory(string $path, ?int $mode = null): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         try {
             // check if path already exists
-            if (file_exists($path)) {
+            if ($this->checkIfFileExist($path)) {
                 $this->errorManager->handleError(
                     message: 'error creating directory: ' . $path . ' already exists',
                     code: Response::HTTP_BAD_REQUEST
@@ -925,11 +938,11 @@ class FileSystemUtil
      */
     public function getFullFileContent(string $path): string
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         try {
             // check if path is directory
-            if ($this->isPathDirectory($path) || is_link($path)) {
+            if ($this->isPathDirectory($path) || $this->checkIfFileIsSymlink($path)) {
                 $this->errorManager->handleError(
                     message: 'error opening file: ' . $path . ' is a directory or a link',
                     code: Response::HTTP_BAD_REQUEST
@@ -966,7 +979,7 @@ class FileSystemUtil
      */
     public function calculateDirectorySize(string $path): int
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         try {
             // check if path exists and is a directory
@@ -1036,7 +1049,7 @@ class FileSystemUtil
      */
     public function moveFileOrDirectory(string $sourcePath, string $destinationPath): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         try {
             // validate source path
@@ -1108,7 +1121,7 @@ class FileSystemUtil
      */
     public function isShellScript(string $path): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
 
         // check if path is directory
         if ($this->isPathDirectory($path) || $this->checkIfFileIsSymlink($path)) {
@@ -1143,7 +1156,7 @@ class FileSystemUtil
      */
     public function getDirname(string $path): string
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
         $out = shell_exec($sudoPath . 'dirname ' . escapeshellarg($path));
 
         // check if command returned null
@@ -1163,7 +1176,7 @@ class FileSystemUtil
      */
     public function makeScriptExecutable(string $filePath): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
         $chmodCommand = $sudoPath . 'chmod +x ' . escapeshellarg($filePath);
         $out = shell_exec($chmodCommand);
 
@@ -1184,7 +1197,7 @@ class FileSystemUtil
      */
     public function getMtime(string $path): int
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
         $statFormat = $this->appUtil->isHostRunningOnFreeBSD() ? '-f %m' : '-c %Y';
         $mtime = shell_exec($sudoPath . 'stat ' . $statFormat . ' ' . escapeshellarg($path));
         return (int) $mtime;
@@ -1199,7 +1212,7 @@ class FileSystemUtil
      */
     public function getBasename(string $path): string
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
         $out = shell_exec($sudoPath . 'basename ' . escapeshellarg($path));
 
         // check if command returned null
@@ -1219,7 +1232,7 @@ class FileSystemUtil
      */
     public function getFileSize(string $path): int
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->getSudoPath();
         $statFormat = $this->appUtil->isHostRunningOnFreeBSD() ? '-f %z' : '-c %s';
         $fileSize = shell_exec($sudoPath . 'stat ' . $statFormat . ' ' . escapeshellarg($path));
         return (int) $fileSize;

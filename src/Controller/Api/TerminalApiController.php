@@ -6,6 +6,7 @@ use Exception;
 use App\Util\AppUtil;
 use App\Util\SessionUtil;
 use App\Util\SecurityUtil;
+use App\Util\TerminalUtil;
 use App\Manager\LogManager;
 use App\Manager\AuthManager;
 use App\Manager\ErrorManager;
@@ -32,6 +33,7 @@ class TerminalApiController extends AbstractController
     private AuthManager $authManager;
     private ErrorManager $errorManager;
     private SecurityUtil $securityUtil;
+    private TerminalUtil $terminalUtil;
     private TerminalJobManager $terminalJobManager;
 
     public function __construct(
@@ -41,6 +43,7 @@ class TerminalApiController extends AbstractController
         SessionUtil $sessionUtil,
         ErrorManager $errorManager,
         SecurityUtil $securityUtil,
+        TerminalUtil $terminalUtil,
         TerminalJobManager $terminalJobManager,
     ) {
         $this->appUtil = $appUtil;
@@ -49,6 +52,7 @@ class TerminalApiController extends AbstractController
         $this->authManager = $authManager;
         $this->errorManager = $errorManager;
         $this->securityUtil = $securityUtil;
+        $this->terminalUtil = $terminalUtil;
         $this->terminalJobManager = $terminalJobManager;
     }
 
@@ -81,8 +85,11 @@ class TerminalApiController extends AbstractController
                 return new Response('Error: command is not set', Response::HTTP_OK);
             }
 
-            // set default working dir
-            if ($this->sessionUtil->checkSession('terminal-dir')) {
+            // set default working dir (directory on the docker host cannot be changed by chdir)
+            $hostDirectory = null;
+            if ($this->appUtil->isHostModeEnabled()) {
+                $hostDirectory = $this->getHostWorkingDirectory();
+            } elseif ($this->sessionUtil->checkSession('terminal-dir')) {
                 /** @var string $currentDir get current working directory */
                 $currentDir = $this->sessionUtil->getSessionValue('terminal-dir');
 
@@ -146,7 +153,7 @@ class TerminalApiController extends AbstractController
             // get cwd (system get)
             if ($command == 'get_current_path_1181517815187484') {
                 // get cwd
-                $cwd = getcwd();
+                $cwd = $hostDirectory ?? getcwd();
 
                 // check is cwd get success
                 if (!$cwd) {
@@ -161,14 +168,25 @@ class TerminalApiController extends AbstractController
                 $newDir = str_replace('cd ', '', $command);
 
                 // check if dir is / root dir
+                $currentPath = $hostDirectory ?? getcwd();
                 if (!str_starts_with($newDir, '/')) {
-                    if (getcwd() == '/') {
+                    if ($currentPath == '/') {
                         $finalDir = '/' . $newDir;
                     } else {
-                        $finalDir = getcwd() . '/' . $newDir;
+                        $finalDir = $currentPath . '/' . $newDir;
                     }
                 } else {
                     $finalDir = $newDir;
+                }
+
+                // change directory on the docker host
+                if ($hostDirectory !== null) {
+                    $resolvedDir = $this->terminalUtil->resolveHostDirectory($finalDir);
+                    if ($resolvedDir === null) {
+                        return new Response('Error: directory: ' . $finalDir . ' not found', Response::HTTP_OK);
+                    }
+                    $this->sessionUtil->setSession('terminal-dir', $resolvedDir);
+                    return new Response(status: Response::HTTP_OK);
                 }
 
                 // check if directory exists
@@ -193,7 +211,7 @@ class TerminalApiController extends AbstractController
                 }
 
                 // check if username exists in passwd file
-                $userList = file_get_contents('/etc/passwd');
+                $userList = $this->appUtil->readSystemFile('/etc/passwd');
                 if (!$userList) {
                     return new Response('Error to get user list', Response::HTTP_OK);
                 }
@@ -211,7 +229,11 @@ class TerminalApiController extends AbstractController
             } else {
                 // execute command (sudo path resolved per OS, /usr/local/bin/sudo is not in web user PATH on FreeBSD)
                 $terminalUser = (string) $this->sessionUtil->getSessionValue('terminal-user', 'root');
-                exec($this->appUtil->getSudoPath() . '-u ' . $terminalUser . ' ' . $command, $output, $returnCode);
+                $executeCommand = $this->appUtil->getSudoPath() . '-u ' . $terminalUser . ' ' . $command;
+                if ($hostDirectory !== null) {
+                    $executeCommand = $this->terminalUtil->buildHostCommand($command, $terminalUser, $hostDirectory);
+                }
+                exec($executeCommand, $output, $returnCode);
 
                 // check if command run valid
                 if ($returnCode !== 0) {
@@ -249,6 +271,21 @@ class TerminalApiController extends AbstractController
                 status: Response::HTTP_OK
             );
         }
+    }
+
+    /**
+     * Get current terminal working directory on the docker host
+     *
+     * @return string The working directory (root directory if the saved directory does not exist)
+     */
+    private function getHostWorkingDirectory(): string
+    {
+        if (!$this->sessionUtil->checkSession('terminal-dir')) {
+            return '/';
+        }
+
+        $directory = (string) $this->sessionUtil->getSessionValue('terminal-dir');
+        return $this->terminalUtil->resolveHostDirectory($directory) ?? '/';
     }
 
     /**
@@ -327,7 +364,9 @@ class TerminalApiController extends AbstractController
 
             // resolve working directory
             $workingDirectory = '/';
-            if ($this->sessionUtil->checkSession('terminal-dir')) {
+            if ($this->appUtil->isHostModeEnabled()) {
+                $workingDirectory = $this->getHostWorkingDirectory();
+            } elseif ($this->sessionUtil->checkSession('terminal-dir')) {
                 /** @var string $currentDir */
                 $currentDir = (string) $this->sessionUtil->getSessionValue('terminal-dir');
 

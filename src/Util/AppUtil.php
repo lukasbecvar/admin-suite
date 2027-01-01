@@ -36,11 +36,55 @@ class AppUtil
     }
 
     /**
+     * Check if app is running in docker container with access to the docker host
+     *
+     * @return bool True if system commands should be executed on the docker host, false otherwise
+     */
+    public function isHostModeEnabled(): bool
+    {
+        return ($_ENV['HOST_MODE'] ?? 'false') === 'true';
+    }
+
+    /**
+     * Get the command prefix used to execute system commands with root privileges
+     *
+     * The command is executed on the docker host when host mode is enabled
+     *
+     * @return string The command prefix with trailing space
+     */
+    public function getSudoPath(): string
+    {
+        if ($this->isHostModeEnabled()) {
+            return $this->getLocalSudoPath() . '/usr/local/bin/admin-suite-host ';
+        }
+
+        return $this->getLocalSudoPath();
+    }
+
+    /**
+     * Read system file (from the docker host when host mode is enabled)
+     *
+     * @param string $path The path to the file
+     *
+     * @return string The file content, empty string if the file cannot be read
+     */
+    public function readSystemFile(string $path): string
+    {
+        if ($this->isHostModeEnabled()) {
+            return (string) shell_exec($this->getSudoPath() . 'cat ' . escapeshellarg($path) . ' 2>/dev/null');
+        }
+
+        return (string) @file_get_contents($path);
+    }
+
+    /**
      * Get the sudo command path for the current operating system
+     *
+     * The command is always executed in the environment where the app is running
      *
      * @return string The sudo command with trailing space
      */
-    public function getSudoPath(): string
+    public function getLocalSudoPath(): string
     {
         static $sudoPath = null;
         if ($sudoPath === null) {
@@ -214,6 +258,17 @@ class AppUtil
     }
 
     /**
+     * Get directory with custom suite configs (overrides of the default configs)
+     *
+     * @return string The custom configs directory (app root directory by default)
+     */
+    public function getCustomConfigDir(): string
+    {
+        $customConfigDir = rtrim($_ENV['SUITE_CONFIG_DIR'] ?? '', '/');
+        return $customConfigDir !== '' ? $customConfigDir : $this->getAppRootDir();
+    }
+
+    /**
      * Load config file (json files only)
      *
      * @param string $configFile The config file to load
@@ -226,8 +281,9 @@ class AppUtil
         $configPath = $this->getAppRootDir() . '/config/suite/' . $configFile;
 
         // set config path to specified file
-        if (file_exists($this->getAppRootDir() . '/' . $configFile)) {
-            $configPath = $this->getAppRootDir() . '/' . $configFile;
+        $customConfigPath = $this->getCustomConfigDir() . '/' . $configFile;
+        if (file_exists($customConfigPath)) {
+            $configPath = $customConfigPath;
         }
 
         // load config file
