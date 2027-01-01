@@ -64,6 +64,9 @@ services:
       TZ: Europe/Prague
       APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env file}
       ADMIN_CONTACT: admin@example.com
+      # default owner account (optional)
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       DATABASE_HOST: 127.0.0.1
       DATABASE_PORT: 3306
       DATABASE_NAME: admin_suite
@@ -92,8 +95,8 @@ echo "APP_SECRET=$(openssl rand -hex 16)" >> .env
 echo "DATABASE_PASSWORD=$(openssl rand -hex 16)" >> .env
 docker compose up -d
 ```
-* Open `http://localhost:8080/register` and create the first user **immediately**, the registration is open until a user exists
-* Grant the admin role to the user: `docker compose exec -u www-data admin-suite php bin/console app:user:update:role <username> OWNER`
+* Default account (optional): set `ADMIN_USERNAME` and `ADMIN_PASSWORD` (at least 8 characters) in the `.env` file before the first start. Names from `config/blocked-usernames.json` (for example `admin`) cannot be used. The account is created with the `OWNER` role only if no user exists, later changes of these variables have no effect.
+* Without the default account, open `http://localhost:8080/register` and create the first user **immediately**, the registration is open until a user exists. Then grant the admin role to the user: `docker compose exec -u www-data admin-suite php bin/console app:user:update:role <username> OWNER`
 * All variables from [Configuration](#configuration) can be set in `environment`, unset variables use default values.
 * Keep `APP_SECRET` unchanged, it is used to encrypt stored data.
 
@@ -165,6 +168,8 @@ The environment variables are loaded from .env file. You can create .env file in
 | METRICS_SAVE_INTERVAL | Metrics save interval | 60 |
 | NETWORK_INTERFACE | Network interface for network stats (`auto` = interface of the default route) | eth0 |
 | NETWORK_SPEED_MAX | Network speed (Mbps) limit for usage calculation | 1000 |
+| ADMIN_USERNAME | Username of the default owner account (optional, docker image only) | owner |
+| ADMIN_PASSWORD | Password of the default owner account (optional, docker image only) | password |
 | HOST_MODE | Execute system commands on the docker host (docker image only) | false |
 | WEB_HOST | Address where the web server listens, all addresses by default (docker image only) | 127.0.0.1 |
 | WEB_PORT | Web server port (docker image only) | 80 |

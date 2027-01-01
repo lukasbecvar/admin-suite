@@ -102,5 +102,9 @@ fi
 # migrate database to latest version
 console doctrine:migrations:migrate --allow-no-migration
 
+# create default owner account (optional, only if no user exists)
+console app:user:create:default
+unset ADMIN_USERNAME ADMIN_PASSWORD
+
 echo "[entrypoint] starting services"
 exec "$@"
