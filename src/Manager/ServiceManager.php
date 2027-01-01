@@ -84,10 +84,10 @@ class ServiceManager
         } else {
             // check if action is related to ufw
             if ($serviceName == 'ufw') {
-                $command = 'sudo ufw ' . $action;
+                $command = $this->appUtil->getSudoPath() . 'ufw ' . $action;
             } else {
                 // build action command
-                $command = 'sudo systemctl ' . $action . ' ' . $serviceName;
+                $command = $this->appUtil->getSudoPath() . 'systemctl ' . $action . ' ' . $serviceName;
             }
         }
 
@@ -126,7 +126,9 @@ class ServiceManager
                 return $resultCode === 0;
             }
 
-            $output = shell_exec('systemctl is-active ' . $service);
+            // sudo is required only to access the docker host
+            $commandPrefix = $this->appUtil->isHostModeEnabled() ? $this->appUtil->getSudoPath() : '';
+            $output = shell_exec($commandPrefix . 'systemctl is-active ' . $service);
         } catch (Exception $e) {
             $this->errorManager->handleError(
                 message: 'error to get service status: ' . $e->getMessage(),
@@ -186,7 +188,7 @@ class ServiceManager
         }
 
         // execute command
-        $output = shell_exec('sudo ufw status');
+        $output = shell_exec($this->appUtil->getSudoPath() . 'ufw status');
 
         // check if output is a string
         if (is_string($output)) {

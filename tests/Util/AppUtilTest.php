@@ -474,4 +474,110 @@ class AppUtilTest extends TestCase
         unlink($tempDir . '/.env.test');
         rmdir($tempDir);
     }
+
+    /**
+     * Test get command prefix when host mode is disabled
+     *
+     * @return void
+     */
+    public function testGetSudoPathWhenHostModeIsDisabled(): void
+    {
+        $originalValue = $_ENV['HOST_MODE'] ?? null;
+        unset($_ENV['HOST_MODE']);
+
+        try {
+            $this->assertFalse($this->appUtil->isHostModeEnabled());
+            $this->assertSame($this->appUtil->getLocalSudoPath(), $this->appUtil->getSudoPath());
+        } finally {
+            $this->restoreEnvValue('HOST_MODE', $originalValue);
+        }
+    }
+
+    /**
+     * Test get command prefix when host mode is enabled
+     *
+     * @return void
+     */
+    public function testGetSudoPathWhenHostModeIsEnabled(): void
+    {
+        $originalValue = $_ENV['HOST_MODE'] ?? null;
+        $_ENV['HOST_MODE'] = 'true';
+
+        try {
+            $this->assertTrue($this->appUtil->isHostModeEnabled());
+            $this->assertSame('sudo /usr/local/bin/admin-suite-host ', $this->appUtil->getSudoPath());
+            $this->assertSame('sudo ', $this->appUtil->getLocalSudoPath());
+        } finally {
+            $this->restoreEnvValue('HOST_MODE', $originalValue);
+        }
+    }
+
+    /**
+     * Test load config from custom config directory
+     *
+     * @return void
+     */
+    public function testLoadConfigFromCustomConfigDirectory(): void
+    {
+        $originalValue = $_ENV['SUITE_CONFIG_DIR'] ?? null;
+        $configDir = sys_get_temp_dir() . '/admin-suite-config-' . uniqid();
+        mkdir($configDir);
+        file_put_contents($configDir . '/test.json', '{}');
+        $_ENV['SUITE_CONFIG_DIR'] = $configDir . '/';
+        $this->kernelInterface->method('getProjectDir')->willReturn('/app');
+
+        // expect config load: custom config first, default config when custom does not exist
+        $loadedPaths = [];
+        $this->jsonUtilMock->method('getJson')->willReturnCallback(function (string $path) use (&$loadedPaths): array {
+            $loadedPaths[] = $path;
+            return [];
+        });
+
+        try {
+            $this->assertSame($configDir, $this->appUtil->getCustomConfigDir());
+            $this->appUtil->loadConfig('test.json');
+            $this->appUtil->loadConfig('missing.json');
+            $this->assertSame([$configDir . '/test.json', '/app/config/suite/missing.json'], $loadedPaths);
+        } finally {
+            unlink($configDir . '/test.json');
+            rmdir($configDir);
+            $this->restoreEnvValue('SUITE_CONFIG_DIR', $originalValue);
+        }
+    }
+
+    /**
+     * Test get custom config directory when it is not configured
+     *
+     * @return void
+     */
+    public function testGetCustomConfigDirReturnsAppRootByDefault(): void
+    {
+        $originalValue = $_ENV['SUITE_CONFIG_DIR'] ?? null;
+        unset($_ENV['SUITE_CONFIG_DIR']);
+        $this->kernelInterface->method('getProjectDir')->willReturn('/app');
+
+        try {
+            $this->assertSame('/app', $this->appUtil->getCustomConfigDir());
+        } finally {
+            $this->restoreEnvValue('SUITE_CONFIG_DIR', $originalValue);
+        }
+    }
+
+    /**
+     * Restore original environment variable value
+     *
+     * @param string $key The environment variable key
+     * @param string|null $value The original value
+     *
+     * @return void
+     */
+    private function restoreEnvValue(string $key, ?string $value): void
+    {
+        if ($value === null) {
+            unset($_ENV[$key]);
+            return;
+        }
+
+        $_ENV[$key] = $value;
+    }
 }

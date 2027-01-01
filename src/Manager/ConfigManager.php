@@ -69,7 +69,7 @@ class ConfigManager
     public function readConfig(string $filename): ?string
     {
         // build config file paths
-        $customPath = $this->appUtil->getAppRootDir() . '/' . $filename;
+        $customPath = $this->appUtil->getCustomConfigDir() . '/' . $filename;
         $defaultPath = $this->appUtil->getAppRootDir() . '/config/suite/' . $filename;
 
         // check if custom config file exists
@@ -95,7 +95,7 @@ class ConfigManager
     public function writeConfig(string $filename, string $content): bool
     {
         // build path to custom config file
-        $path = $this->appUtil->getAppRootDir() . '/' . $filename;
+        $path = $this->appUtil->getCustomConfigDir() . '/' . $filename;
 
         // rewrite custom config file content
         $result = $this->fileSystemUtil->saveFileContent($path, $content);
@@ -122,7 +122,7 @@ class ConfigManager
     public function copyConfigToRoot(string $filename): bool
     {
         $sourcePath = $this->appUtil->getAppRootDir() . '/config/suite/' . $filename;
-        $destinationPath = $this->appUtil->getAppRootDir() . '/' . $filename;
+        $destinationPath = $this->appUtil->getCustomConfigDir() . '/' . $filename;
 
         // check if source file exists and destination file does not
         if ($this->fileSystemUtil->checkIfFileExist($sourcePath) && !$this->fileSystemUtil->checkIfFileExist($destinationPath)) {
@@ -155,7 +155,7 @@ class ConfigManager
      */
     public function isCustomConfig(string $filename): bool
     {
-        return $this->fileSystemUtil->checkIfFileExist($this->appUtil->getAppRootDir() . '/' . $filename);
+        return $this->fileSystemUtil->checkIfFileExist($this->appUtil->getCustomConfigDir() . '/' . $filename);
     }
 
     /**
@@ -167,7 +167,7 @@ class ConfigManager
      */
     public function deleteConfig(string $filename): bool
     {
-        $path = $this->appUtil->getAppRootDir() . '/' . $filename;
+        $path = $this->appUtil->getCustomConfigDir() . '/' . $filename;
 
         // check if file exists
         if ($this->fileSystemUtil->checkIfFileExist($path)) {

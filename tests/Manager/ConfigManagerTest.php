@@ -44,6 +44,7 @@ class ConfigManagerTest extends TestCase
 
         // mock app root directory
         $this->appUtilMock->method('getAppRootDir')->willReturn('/app');
+        $this->appUtilMock->method('getCustomConfigDir')->willReturn('/custom');
     }
 
     /**
@@ -65,8 +66,8 @@ class ConfigManagerTest extends TestCase
 
         // mock custom file exist check
         $this->fileSystemUtilMock->method('checkIfFileExist')->willReturnMap([
-            ['/app/config1.json', false],
-            ['/app/config2.json', true]
+            ['/custom/config1.json', false],
+            ['/custom/config2.json', true]
         ]);
 
         // assert result
@@ -85,7 +86,7 @@ class ConfigManagerTest extends TestCase
     {
         // mock config data
         $filename = 'test.json';
-        $customPath = '/app/test.json';
+        $customPath = '/custom/test.json';
         $content = '{"key":"value"}';
 
         // mock file exist check
@@ -107,7 +108,7 @@ class ConfigManagerTest extends TestCase
     {
         // mock config data
         $filename = 'test.json';
-        $customPath = '/app/test.json';
+        $customPath = '/custom/test.json';
         $defaultPath = '/app/config/suite/test.json';
         $content = '{"key":"default"}';
 
@@ -133,7 +134,7 @@ class ConfigManagerTest extends TestCase
     {
         // mock config data
         $filename = 'test.json';
-        $customPath = '/app/test.json';
+        $customPath = '/custom/test.json';
         $defaultPath = '/app/config/suite/test.json';
 
         // mock file exist check
@@ -156,7 +157,7 @@ class ConfigManagerTest extends TestCase
         // mock config data
         $filename = 'test.json';
         $content = '{"foo":"bar"}';
-        $path = '/app/test.json';
+        $path = '/custom/test.json';
 
         // mock file write
         $this->fileSystemUtilMock->method('saveFileContent')->with($path, $content)->willReturn(true);
@@ -178,7 +179,7 @@ class ConfigManagerTest extends TestCase
         // mock config data
         $filename = 'test.json';
         $content = '{"foo":"bar"}';
-        $path = '/app/test.json';
+        $path = '/custom/test.json';
 
         // mock file write
         $this->fileSystemUtilMock->method('saveFileContent')->with($path, $content)->willReturn(false);
@@ -200,7 +201,7 @@ class ConfigManagerTest extends TestCase
         // mock config data
         $filename = 'new.json';
         $sourcePath = '/app/config/suite/new.json';
-        $destinationPath = '/app/new.json';
+        $destinationPath = '/custom/new.json';
         $content = '{"data":"new"}';
 
         // mock file exist check
@@ -250,7 +251,7 @@ class ConfigManagerTest extends TestCase
         // mock config data
         $filename = 'new.json';
         $sourcePath = '/app/config/suite/new.json';
-        $destinationPath = '/app/new.json';
+        $destinationPath = '/custom/new.json';
 
         // mock file exist check
         $this->fileSystemUtilMock->method('checkIfFileExist')->willReturnMap([
@@ -271,7 +272,7 @@ class ConfigManagerTest extends TestCase
     {
         // mock config data
         $filename = 'custom.json';
-        $path = '/app/custom.json';
+        $path = '/custom/custom.json';
 
         // mock file exist check
         $this->fileSystemUtilMock->method('checkIfFileExist')->with($path)->willReturn(true);
@@ -289,7 +290,7 @@ class ConfigManagerTest extends TestCase
     {
         // mock config data
         $filename = 'custom.json';
-        $path = '/app/custom.json';
+        $path = '/custom/custom.json';
 
         // mock file exist check
         $this->fileSystemUtilMock->method('checkIfFileExist')->with($path)->willReturn(false);
@@ -307,7 +308,7 @@ class ConfigManagerTest extends TestCase
     {
         // mock config data
         $filename = 'custom.json';
-        $path = '/app/custom.json';
+        $path = '/custom/custom.json';
 
         // mock file exist check
         $this->fileSystemUtilMock->method('checkIfFileExist')->with($path)->willReturn(true);
@@ -331,7 +332,7 @@ class ConfigManagerTest extends TestCase
     {
         // mock config data
         $filename = 'custom.json';
-        $path = '/app/custom.json';
+        $path = '/custom/custom.json';
 
         // mock file exist check
         $this->fileSystemUtilMock->method('checkIfFileExist')->with($path)->willReturn(false);
@@ -349,7 +350,7 @@ class ConfigManagerTest extends TestCase
     {
         // mock config data
         $filename = 'custom.json';
-        $path = '/app/custom.json';
+        $path = '/custom/custom.json';
 
         // mock file exist check
         $this->fileSystemUtilMock->method('checkIfFileExist')->with($path)->willReturn(true);

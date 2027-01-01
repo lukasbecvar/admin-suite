@@ -21,6 +21,9 @@ final class TerminalJobRunner
     // default maximum runtime for a terminal job in seconds
     private const DEFAULT_MAX_RUNTIME = 7200;
 
+    // time in seconds to wait for command termination before it is killed
+    private const STOP_TIMEOUT = 5;
+
     private string $logFile;
     private string $pidFile;
     private string $inputFile;
@@ -28,6 +31,11 @@ final class TerminalJobRunner
     private string $exitCodeFile;
     private string $stopFlagFile;
     private array $meta = [];
+    private bool $stopRequested = false;
+    private ?float $killDeadline = null;
+
+    /** @var array<int> process ids of the command that was requested to stop */
+    private array $stoppedPids = [];
 
     public function __construct(string $jobDirectory)
     {
@@ -54,6 +62,13 @@ final class TerminalJobRunner
         $inputStream = new InputStream();
 
         $commandLine = $this->buildExecutionCommand($command);
+
+        // working directory is located on the docker host (it is set by the host command)
+        if (!empty($this->meta['host_command'])) {
+            $commandLine = (string) $this->meta['host_command'];
+            $workingDirectory = '/';
+        }
+
         $process = Process::fromShellCommandline($commandLine, $workingDirectory);
         $timeoutSeconds = $this->resolveMaxRuntime();
         $timeoutDeadline = $timeoutSeconds !== null ? microtime(true) + $timeoutSeconds : null;
@@ -80,7 +95,7 @@ final class TerminalJobRunner
         }
 
         $this->persistPid();
-        $this->registerSignalHandlers($process);
+        $this->registerSignalHandlers();
 
         $inputOffset = 0;
         $process->start();
@@ -94,6 +109,7 @@ final class TerminalJobRunner
                 if ($timeoutDeadline !== null && microtime(true) >= $timeoutDeadline) {
                     $timedOut = true;
                     $this->logTimeout($logHandle, $timeoutSeconds);
+                    $this->signalProcessTree($process, 'KILL');
                     $process->stop(0);
                     break;
                 }
@@ -103,9 +119,11 @@ final class TerminalJobRunner
         } catch (ProcessTimedOutException $exception) {
             $timedOut = true;
             $this->logTimeout($logHandle, $timeoutSeconds);
+            $this->signalProcessTree($process, 'KILL');
             $process->stop(0);
         }
 
+        $this->killRemainingProcesses();
         $inputStream->close();
         $this->drainProcessOutput($process, $logHandle);
         fclose($logHandle);
@@ -227,21 +245,17 @@ final class TerminalJobRunner
     /**
      * Register signal handlers for the terminal job
      * 
-     * @param Process $process The process object
-     * 
      * @return void
      */
-    private function registerSignalHandlers(Process $process): void
+    private function registerSignalHandlers(): void
     {
         if (!function_exists('pcntl_signal') || !function_exists('pcntl_async_signals')) {
             return;
         }
 
         pcntl_async_signals(true);
-        $handler = function () use ($process): void {
-            if ($process->isRunning()) {
-                $process->signal(SIGTERM);
-            }
+        $handler = function (): void {
+            $this->stopRequested = true;
         };
 
         pcntl_signal(SIGTERM, $handler);
@@ -324,16 +338,80 @@ final class TerminalJobRunner
     private function checkStopRequest(Process $process): void
     {
         // check if stop flag file exists
-        if (!is_file($this->stopFlagFile)) {
+        clearstatcache(true, $this->stopFlagFile);
+        if (is_file($this->stopFlagFile)) {
+            $this->stopRequested = true;
+            @unlink($this->stopFlagFile);
+        }
+
+        // terminate running command
+        if ($this->stopRequested) {
+            $this->stopRequested = false;
+            $this->signalProcessTree($process, 'TERM');
+            $this->killDeadline ??= microtime(true) + self::STOP_TIMEOUT;
+        }
+
+        // kill command that ignores termination request
+        if ($this->killDeadline !== null && microtime(true) >= $this->killDeadline) {
+            $this->signalProcessTree($process, 'KILL');
+            $this->killDeadline = microtime(true) + self::STOP_TIMEOUT;
+        }
+    }
+
+    /**
+     * Send signal to the command process and all its child processes
+     *
+     * The command can run under a different user, so the signal must be sent with sudo
+     *
+     * @param Process $process The process object
+     * @param string $signal The signal name
+     *
+     * @return void
+     */
+    private function signalProcessTree(Process $process, string $signal): void
+    {
+        $pid = $process->getPid();
+        if ($pid === null) {
             return;
         }
 
-        // terminate running process
-        if ($process->isRunning()) {
-            $process->signal(SIGTERM);
+        // collect all child processes
+        $pids = [$pid];
+        for ($i = 0; $i < count($pids); $i++) {
+            $children = [];
+            exec('pgrep -P ' . $pids[$i], $children);
+            foreach ($children as $child) {
+                $pids[] = (int) $child;
+            }
         }
 
-        @unlink($this->stopFlagFile);
+        $this->stoppedPids = array_values(array_unique([...$this->stoppedPids, ...$pids]));
+        exec($this->getSudoPath() . ' kill -s ' . $signal . ' ' . implode(' ', $pids) . ' 2>/dev/null');
+    }
+
+    /**
+     * Kill child processes that are still running after the command was stopped
+     *
+     * @return void
+     */
+    private function killRemainingProcesses(): void
+    {
+        if (empty($this->stoppedPids)) {
+            return;
+        }
+
+        // wait for graceful termination
+        $deadline = $this->killDeadline ?? microtime(true);
+        do {
+            $runningPids = [];
+            exec('ps -o pid= -p ' . implode(',', $this->stoppedPids), $runningPids);
+            if (empty($runningPids)) {
+                return;
+            }
+            usleep(100000);
+        } while (microtime(true) < $deadline);
+
+        exec($this->getSudoPath() . ' kill -s KILL ' . implode(' ', array_map('intval', $runningPids)) . ' 2>/dev/null');
     }
 
     /**

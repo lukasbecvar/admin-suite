@@ -367,4 +367,44 @@ class FileSystemUtilTest extends TestCase
         // clean up
         unlink($textFile);
     }
+
+    /**
+     * Test save file content creates and updates file without changing its permissions
+     *
+     * @return void
+     */
+    public function testSaveFileContentKeepsPermissions(): void
+    {
+        $path = sys_get_temp_dir() . '/save file ' . uniqid() . '.txt';
+
+        try {
+            // create new file
+            $this->assertTrue($this->fileSystemUtil->saveFileContent($path, "first 'line'"));
+            $this->assertSame("first 'line'\n", file_get_contents($path));
+
+            // update existing file
+            chmod($path, 0750);
+            $this->assertTrue($this->fileSystemUtil->saveFileContent($path, 'second'));
+            clearstatcache();
+            $this->assertSame("second\n", file_get_contents($path));
+            $this->assertSame(0750, fileperms($path) & 0777);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    /**
+     * Test local only file system util never uses the docker host
+     *
+     * @return void
+     */
+    public function testLocalOnlyFileSystemUtilDoesNotUseHost(): void
+    {
+        $appUtil = $this->createMock(AppUtil::class);
+        $appUtil->expects($this->never())->method('getSudoPath');
+        $appUtil->expects($this->atLeastOnce())->method('getLocalSudoPath')->willReturn('');
+
+        $fileSystemUtil = new FileSystemUtil($appUtil, $this->errorManager, localOnly: true);
+        $this->assertTrue($fileSystemUtil->checkIfFileExist('/etc/passwd'));
+    }
 }

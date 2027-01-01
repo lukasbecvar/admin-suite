@@ -1177,4 +1177,18 @@ class MetricsManagerTest extends TestCase
         // assert the result
         $this->assertEquals(['orphaned_removed' => 1, 'duplicates_removed' => 1], $result);
     }
+
+    /**
+     * Test host metrics are available when no services are monitored
+     *
+     * @return void
+     */
+    public function testGetHostMetricsWithoutMonitoredServices(): void
+    {
+        $this->serviceManagerMock->method('getServicesList')->willReturn([]);
+        $this->errorManagerMock->expects($this->never())->method('handleError');
+
+        $this->assertSame([], $this->metricsManager->getAllServicesMetrics());
+        $this->assertNotEmpty($this->metricsManager->getServiceMetrics('host-system'));
+    }
 }

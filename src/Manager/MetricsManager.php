@@ -71,7 +71,7 @@ class MetricsManager
         $servicesList = $this->serviceManager->getServicesList();
 
         // check if services list config data is loaded correctly
-        if ($servicesList == null) {
+        if ($servicesList === null) {
             $this->errorManager->handleError(
                 message: 'error to get monitored services config',
                 code: Response::HTTP_INTERNAL_SERVER_ERROR
@@ -117,7 +117,7 @@ class MetricsManager
         $servicesList = $this->serviceManager->getServicesList();
 
         // check if services list config data is loaded correctly
-        if ($servicesList == null) {
+        if ($servicesList === null) {
             $this->errorManager->handleError(
                 message: 'error to get monitored services config',
                 code: Response::HTTP_INTERNAL_SERVER_ERROR

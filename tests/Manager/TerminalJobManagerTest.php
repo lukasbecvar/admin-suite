@@ -9,6 +9,7 @@ use App\Util\TerminalUtil;
 use PHPUnit\Framework\TestCase;
 use App\Manager\TerminalJobManager;
 use PHPUnit\Framework\MockObject\MockObject;
+use Symfony\Component\Process\Process;
 use Symfony\Component\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -209,5 +210,51 @@ class TerminalJobManagerTest extends TestCase
 
         // call tested method
         $this->terminalJobManager->stopJob($jobId);
+    }
+
+    /**
+     * Test job runner terminates all child processes (including processes that ignore termination request)
+     *
+     * @return void
+     */
+    public function testJobRunnerStopsCommandWithChildProcesses(): void
+    {
+        $jobDirectory = $this->createJobDirectory('session', 'runner');
+        $childPidFile = $jobDirectory . '/child-pid';
+        $this->filesystem->dumpFile($jobDirectory . '/input.queue', '');
+        $this->filesystem->dumpFile($jobDirectory . '/meta.json', (string) json_encode([
+            'command' => 'trap "" TERM; sleep 60 & echo $! > ' . escapeshellarg($childPidFile) . '; wait',
+            'working_directory' => '/'
+        ]));
+
+        // start job runner
+        $runner = new Process([PHP_BINARY, dirname(__DIR__, 2) . '/bin/terminal-job-runner.php', '--job=' . $jobDirectory]);
+        $runner->start();
+
+        try {
+            // wait for child process
+            $deadline = microtime(true) + 10;
+            while (!is_file($childPidFile) || filesize($childPidFile) === 0) {
+                $this->assertLessThan($deadline, microtime(true), 'child process was not started');
+                usleep(50000);
+                clearstatcache();
+            }
+            $childPid = (int) file_get_contents($childPidFile);
+
+            // request job stop
+            $this->filesystem->dumpFile($jobDirectory . '/stop.flag', '1');
+            while ($runner->isRunning()) {
+                $this->assertLessThan($deadline + 15, microtime(true), 'job runner was not stopped');
+                usleep(50000);
+            }
+
+            // assert child process is terminated
+            usleep(200000);
+            $status = @file_get_contents('/proc/' . $childPid . '/status');
+            $this->assertTrue($status === false || str_contains($status, "State:\tZ"), 'child process is still running');
+            $this->assertNotSame('', file_get_contents($jobDirectory . '/exit-code'));
+        } finally {
+            $runner->stop(0);
+        }
     }
 }

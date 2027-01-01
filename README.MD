@@ -46,7 +46,7 @@ Installation is very simple like any other PHP project.
 ## Docker
 Each release publishes a docker image `ghcr.io/lukasbecvar/admin-suite` (tags `<release>` and `latest`, linux/amd64). The image contains the web server and the monitoring process, the database is not included and must run separately.
 
-Example `docker-compose.yml` with the official MySQL image:
+Example `docker-compose.yml` with the official MySQL image. The suite manages and monitors the **docker host** (host mode):
 ```yaml
 services:
   admin-suite:
@@ -54,59 +54,84 @@ services:
     restart: unless-stopped
     depends_on:
       - mysql
-    ports:
-      - "8080:80"
+    # access to the docker host (required by HOST_MODE)
+    pid: host
+    privileged: true
+    network_mode: host
     environment:
+      HOST_MODE: "true"
+      WEB_PORT: 8080
       TZ: Europe/Prague
       APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env file}
       ADMIN_CONTACT: admin@example.com
-      DATABASE_HOST: mysql
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: 3306
       DATABASE_NAME: admin_suite
-      DATABASE_USERNAME: admin_suite
+      DATABASE_USERNAME: root
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env file}
     volumes:
-      - ./services-monitoring.json:/var/www/services-monitoring.json
+      - ./config:/config
 
   mysql:
     image: mysql:8.4
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:3306:3306"
     environment:
-      MYSQL_DATABASE: admin_suite
-      MYSQL_USER: admin_suite
-      MYSQL_PASSWORD: ${DATABASE_PASSWORD}
-      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_ROOT_PASSWORD: ${DATABASE_PASSWORD}
     volumes:
       - mysql-data:/var/lib/mysql
 
 volumes:
   mysql-data:
 ```
-Create the `services-monitoring.json` file next to the `docker-compose.yml` before the first start (use `{}` for no monitored services):
-```json
-{
-  "mysql": {
-    "service_name": "mysql",
-    "display_name": "MySQL",
-    "type": "tcp",
-    "ip": "mysql",
-    "port": 3306,
-    "monitoring": true,
-    "display": true
-  }
-}
-```
 Generate secrets and start the containers:
 ```bash
+mkdir -p config
 echo "APP_SECRET=$(openssl rand -hex 16)" >> .env
 echo "DATABASE_PASSWORD=$(openssl rand -hex 16)" >> .env
 docker compose up -d
 ```
 * Open `http://localhost:8080/register` and create the first user **immediately**, the registration is open until a user exists
 * Grant the admin role to the user: `docker compose exec -u www-data admin-suite php bin/console app:user:update:role <username> OWNER`
-* The database is created and migrated automatically on container start. To use an existing database server, remove the `mysql` service and change the `DATABASE_*` variables.
 * All variables from [Configuration](#configuration) can be set in `environment`, unset variables use default values.
 * Keep `APP_SECRET` unchanged, it is used to encrypt stored data.
-* The app sees only the container, not the host. Systemd services, UFW and journalctl are not available in docker, use `http` and `tcp` monitoring.
+
+#### Suite configs
+The `config` directory next to the `docker-compose.yml` is filled with default configs on container start. Existing files are never overwritten, so you can edit them (changes are used immediately, without restart). Changes made in the web settings are saved to the same files. To restore default config, delete the file and restart the container. If you don't create the directory before the first start, docker creates it with the root owner.
+
+Example `config/services-monitoring.json`:
+```json
+{
+  "ssh": {
+    "service_name": "ssh",
+    "display_name": "SSH",
+    "type": "systemd",
+    "monitoring": true,
+    "display": true
+  },
+  "mysql": {
+    "service_name": "mysql",
+    "display_name": "MySQL",
+    "type": "tcp",
+    "ip": "127.0.0.1",
+    "port": 3306,
+    "monitoring": true,
+    "display": true
+  }
+}
+```
+
+#### Database
+The database (`DATABASE_NAME`, default `admin_suite`) is created if it does not exist and migrated to the latest version on each container start. The database user must have privileges to create the database, or the database must already exist. To use an existing database server, remove the `mysql` service and change the `DATABASE_*` variables. If the port 3306 is already used on the host, change the published port and `DATABASE_PORT`.
+
+#### Host mode
+With `HOST_MODE: "true"` the terminal, file browser, log viewer, systemd services, UFW, processes, users and metrics work with the docker host instead of the container.
+
+* **Security:** the container has full root access to the host, anyone with an admin account in the suite controls the whole server. Don't expose the web port directly to the internet, use a firewall or a reverse proxy with HTTPS on the host and set `WEB_HOST: 127.0.0.1`.
+* `pid: host` and `privileged: true` are required, `network_mode: host` is needed for monitoring of services listening on the host `127.0.0.1`. The web server then listens on `WEB_PORT` of the host.
+* The `file` package must be installed on the host for the file browser.
+* To run the suite isolated from the host, remove `HOST_MODE`, `pid`, `privileged`, `network_mode` and `WEB_PORT`, publish the port with `ports: ["8080:80"]` and use `DATABASE_HOST: mysql`. Only `http` and `tcp` monitoring is usable in this case.
 
 ## Configuration
 #### Environment variables
@@ -138,7 +163,12 @@ The environment variables are loaded from .env file. You can create .env file in
 | LIMIT_CONTENT_PER_PAGE | Limit items per page | 10 |
 | MONITORING_INTERVAL | Monitoring interval | 60 |
 | METRICS_SAVE_INTERVAL | Metrics save interval | 60 |
+| NETWORK_INTERFACE | Network interface for network stats (`auto` = interface of the default route) | eth0 |
 | NETWORK_SPEED_MAX | Network speed (Mbps) limit for usage calculation | 1000 |
+| HOST_MODE | Execute system commands on the docker host (docker image only) | false |
+| WEB_HOST | Address where the web server listens, all addresses by default (docker image only) | 127.0.0.1 |
+| WEB_PORT | Web server port (docker image only) | 80 |
+| SUITE_CONFIG_DIR | Directory with custom suite configs (app root directory by default) | /config |
 | DATABASE_DRIVER | Database driver | pdo_mysql |
 | DATABASE_HOST | Database host | localhost |
 | DATABASE_PORT | Database port | 3306 |

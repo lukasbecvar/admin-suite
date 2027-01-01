@@ -856,7 +856,7 @@ class DatabaseManager
         try {
             // create a new PDO instance
             $pdo = new PDO(
-                'mysql:host=' . $_ENV['DATABASE_HOST'] . ';dbname=' . $_ENV['DATABASE_NAME'],
+                'mysql:host=' . $_ENV['DATABASE_HOST'] . ';port=' . $_ENV['DATABASE_PORT'] . ';dbname=' . $_ENV['DATABASE_NAME'],
                 $_ENV['DATABASE_USERNAME'],
                 $_ENV['DATABASE_PASSWORD'],
                 [Mysql::ATTR_INIT_COMMAND => 'SET NAMES utf8']

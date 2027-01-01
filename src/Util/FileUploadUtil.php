@@ -57,7 +57,7 @@ class FileUploadUtil
             // combine chunks in order
             for ($i = 0; $i < $totalChunks; $i++) {
                 $chunkPath = $tempDir . '/chunk_' . $i;
-                if (!$this->fileSystemUtil->checkIfFileExist($chunkPath)) {
+                if (!is_file($chunkPath)) {
                     fclose($outputHandle);
                     unlink($tempFile);
                     return false;
@@ -85,6 +85,14 @@ class FileUploadUtil
             }
 
             fclose($outputHandle);
+
+            // pass combined file via stdin (temporary file is not accessible from the docker host)
+            if ($this->appUtil->isHostModeEnabled()) {
+                $command = $sudoPath . 'sh -c ' . escapeshellarg('cat > ' . escapeshellarg($targetPath)) . ' 2>&1 < ' . escapeshellarg($tempFile);
+                $output = (string) shell_exec($command);
+                unlink($tempFile);
+                return trim($output) === '' && $this->fileSystemUtil->checkIfFileExist($targetPath);
+            }
 
             // move combined file to target location using sudo
             $command = $sudoPath . 'mv ' . escapeshellarg($tempFile) . ' ' . escapeshellarg($targetPath);
@@ -114,7 +122,7 @@ class FileUploadUtil
      */
     public function saveUploadedChunk(UploadedFile $file, string $targetDir, string $targetFilename, bool $useSudo = false): bool
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->appUtil->getLocalSudoPath();
 
         try {
             // ensure target dir exists
@@ -171,7 +179,7 @@ class FileUploadUtil
      */
     public function listChunks(string $tempDir, string $prefix = 'chunk_', bool $useSudo = false): array
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->appUtil->getLocalSudoPath();
 
         try {
             if (!$useSudo) {
@@ -227,7 +235,7 @@ class FileUploadUtil
      */
     public function cleanupTempDirectory(string $tempDir): void
     {
-        $sudoPath = $this->appUtil->getSudoPath();
+        $sudoPath = $this->appUtil->getLocalSudoPath();
 
         try {
             // use sudo rm -rf to remove all files and the directory itself

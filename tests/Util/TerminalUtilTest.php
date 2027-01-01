@@ -370,4 +370,36 @@ class TerminalUtilTest extends TestCase
         // assert result
         $this->assertNotEmpty($result);
     }
+
+    /**
+     * Test resolve directory on the docker host
+     *
+     * @return void
+     */
+    public function testResolveHostDirectory(): void
+    {
+        // env command executes the command without changes
+        $this->appUtilMock->method('getSudoPath')->willReturn('env ');
+        $directory = $this->rootDir . "/it's dir";
+        $this->filesystem->mkdir($directory);
+
+        $this->assertSame($directory, $this->terminalUtil->resolveHostDirectory($directory));
+        $this->assertSame($this->rootDir, $this->terminalUtil->resolveHostDirectory($directory . '/..'));
+        $this->assertNull($this->terminalUtil->resolveHostDirectory($this->rootDir . '/missing'));
+    }
+
+    /**
+     * Test build command for the docker host escapes all arguments
+     *
+     * @return void
+     */
+    public function testBuildHostCommand(): void
+    {
+        $this->appUtilMock->method('getSudoPath')->willReturn('sudo admin-suite-host ');
+
+        $this->assertSame(
+            "sudo admin-suite-host -u 'user;id' -D '/my dir' bash -lc 'ls | wc -l > /tmp/count'",
+            $this->terminalUtil->buildHostCommand('ls | wc -l > /tmp/count', 'user;id', '/my dir')
+        );
+    }
 }

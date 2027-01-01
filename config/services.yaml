@@ -13,6 +13,17 @@ services:
             - '../src/Entity/'
             - '../src/Kernel.php'
 
+    # file system util for app files (never works with the docker host file system)
+    app.local_file_system_util:
+        class: App\Util\FileSystemUtil
+        arguments:
+            $localOnly: true
+
+    # suite configs are stored next to the app
+    App\Manager\ConfigManager:
+        arguments:
+            $fileSystemUtil: '@app.local_file_system_util'
+
     # exception event subscriber (error handling functionality)
     App\Event\Subscriber\ExceptionEventSubscriber:
         tags:
